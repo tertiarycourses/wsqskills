@@ -70,6 +70,9 @@ def sync(r):
                 continue
             fold, name = where.rsplit(" (", 1)[0].split("/", 1)
             stem = os.path.splitext(name)[0]
+            # find_old trims folder names; Drive folders often carry a trailing space
+            dirs = json.loads(rc("lsjson", f"{REMOTE}:", "--drive-root-folder-id", root, "--dirs-only"))
+            fold = next((x["Name"] for x in dirs if x["Name"].strip() == fold.strip()), fold)
             listing = json.loads(rc("lsjson", f"{REMOTE}:{fold}", "--drive-root-folder-id", root, "--files-only"))
             for x in listing:
                 if os.path.splitext(x["Name"])[0] != stem or not x["Name"].lower().endswith((".docx", ".pdf")):
@@ -97,9 +100,16 @@ def sync(r):
     return r["code"], log
 
 
+def safe_sync(r):
+    try:
+        return sync(r)
+    except Exception as e:  # noqa: BLE001 — one course's Drive error must not stop the batch
+        return r["code"], [f"    ERROR {str(e)[-200:]}"]
+
+
 todo = [r for r in rows if r.get("type") in (None, "WSQ")]
 with ThreadPoolExecutor(6) as ex:
-    for code, log in ex.map(sync, todo):
+    for code, log in ex.map(safe_sync, todo):
         if any(not l.strip().startswith(("skip", "same", "(no local")) for l in log):
             print(code); print("\n".join(log))
 print("dry run" if dry else "done")

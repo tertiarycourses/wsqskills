@@ -57,7 +57,7 @@ def files_of(root):
         if e["IsDir"] and re.search(r"facilit|assessment|lesson", e["Name"], re.I):
             for f in lj(root, e["Name"]):
                 if not f["IsDir"]:
-                    out[f["ID"]] = (e["Name"].strip(), f["Name"], f.get("ModTime", "")[:10])
+                    out[f["ID"]] = (e["Name"], f["Name"], f.get("ModTime", "")[:10])
     return out
 
 
