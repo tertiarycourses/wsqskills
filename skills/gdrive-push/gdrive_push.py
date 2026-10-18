@@ -16,8 +16,8 @@ Routing (folders matched case-insensitively under the given root; created if mis
   Master Trainer Slides : slides .pptx + .pdf
   Learner Guide         : LG .docx + .pdf, plus the slides .pdf
   Lesson Plan           : LP .docx + .pdf
-  Facilitator Guide     : FG .docx + .pdf   } from the PRIVATE assessment/fg-ap/ folder, via the
-  Assessment Plan       : AP .docx + .pdf   } wsq-fg-ap skill's push_fgap (in-place, same file id)
+  Facilitator Guide     : FG .docx + .pdf   } from beside the deck in courseware/ (git-ignored), via
+  Assessment Plan       : AP .docx + .pdf   } the wsq-fg-ap skill's push_fgap (in-place, same file id)
   Assessment            : all assessment .docx (question papers + answer keys)
   Activities            : the whole labs/ tree (rclone sync with --backup-dir)
 
@@ -606,28 +606,34 @@ FGAP_PUSHER = next((p for p in (
 ) if os.path.exists(p)), os.path.expanduser("~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py"))
 
 
-def push_fg_ap(repo, dry):
+def push_fg_ap(cw, dry):
     """Facilitator Guide + Assessment Plan -> the course's 'Facilitator Guide/' and
-    'Assessment Plan/' Drive folders (NOT Lesson Plan/). Source: the repo's PRIVATE
-    assessment/fg-ap/ folder (FG_<code>_<title>_vN + Assessment_Plan_<code>_<title>_vN, .docx
-    and .pdf, built by the wsq-fg-ap skill). Delegates to wsq-fg-ap's push_fgap, which replaces
-    the LMS-linked file IN PLACE (same Drive file id, so the LMS link keeps working and no LMS
-    save is needed), archives only superseded FG/AP files (never Assessment Summary Records),
-    and reports any course whose FG/AP link must be (re)set by /tms-push."""
-    src = os.path.join(repo, "assessment", "fg-ap")
-    if not os.path.isdir(src) or not any(FGAP_NAME.match(f) for f in os.listdir(src)):
-        print("  Facilitator Guide / Assessment Plan: no assessment/fg-ap/ builds — skipped")
+    'Assessment Plan/' Drive folders (NOT Lesson Plan/). Source: the courseware folder that holds
+    the deck (FG_<code>_<title>_vN + Assessment_Plan_<code>_<title>_vN, .docx and .pdf, built by
+    the wsq-fg-ap skill; git-ignored there because they embed the answer keys). Only the house
+    naming is pushed — legacy FG-*/AP-* files are never sent. Delegates to wsq-fg-ap's push_fgap,
+    which replaces the LMS-linked file IN PLACE (same Drive file id, so the LMS link keeps working
+    and no LMS save is needed), archives only superseded FG/AP files (never Assessment Summary
+    Records), and reports any course whose FG/AP link must be (re)set by /tms-push."""
+    import shutil, tempfile
+    picks = [newest(os.path.join(cw, f"{p}*{ext}")) for p in ("FG_TGS-", "Assessment_Plan_TGS-")
+             for ext in (".docx", ".pdf")]
+    if not all(picks):
+        print("  Facilitator Guide / Assessment Plan: no FG_/Assessment_Plan_ builds beside the deck — skipped")
         return
     if not os.path.exists(FGAP_PUSHER):
-        print(f"  ! FG/AP found in {src} but the wsq-fg-ap skill is not installed ({FGAP_PUSHER}) — skipped")
+        print(f"  ! FG/AP found in {cw} but the wsq-fg-ap skill is not installed ({FGAP_PUSHER}) — skipped")
         return
-    code, _ = course_code_from_courseware(repo)
+    code, _ = course_code_from_courseware(os.path.dirname(cw))
     import importlib.util
     spec = importlib.util.spec_from_file_location("push_fgap", FGAP_PUSHER)
     mod = importlib.util.module_from_spec(spec)
     sys.path.insert(0, os.path.dirname(FGAP_PUSHER))
     spec.loader.exec_module(mod)
-    res = mod.push_files(code, src, dry, write_result=False)
+    with tempfile.TemporaryDirectory() as stage:          # newest version of each, nothing else
+        for p in picks:
+            shutil.copy2(p, stage)
+        res = mod.push_files(code, stage, dry, write_result=False)
     for field, (name, url) in (res.get("needs_lms_link") or {}).items():
         print(f"  ! {field} must be set on the LMS -> run /tms-push   ({name}: {url})")
 
@@ -684,8 +690,8 @@ def main():
     lg_pdf = newest_either("LG-*.pdf", "Learner Guide*.pdf")
     lp_docx = newest_either("LP-*.docx", "Lesson Plan*.docx")
     lp_pdf = newest_either("LP-*.pdf", "Lesson Plan*.pdf")
-    # Facilitator Guide + Assessment Plan are NOT routed here: they hold the answer keys, live in
-    # the private assessment/fg-ap/ folder and go to their own Drive folders (see push_fg_ap).
+    # Facilitator Guide + Assessment Plan are NOT routed here: they hold the answer keys, sit beside
+    # the deck (git-ignored) and go to their own Drive folders (see push_fg_ap).
     assessments = sorted(f for f in glob.glob(os.path.join(repo, "assessment", "*.docx"))
                          if not FGAP_NAME.match(os.path.basename(f)))
 
@@ -712,7 +718,7 @@ def main():
         push_labs(root, labs_dir, dry)
     else:
         print("  Activities: no labs/ or activities/ folder found — skipped")
-    push_fg_ap(repo, dry)
+    push_fg_ap(cw, dry)
     if dry:
         print("Dry run complete — nothing was modified.")
         return

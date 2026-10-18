@@ -9,7 +9,7 @@ description: >
   and Assessment Plan URL on lms-tms.tertiaryinfotech.com. Use when asked to "create/update the
   FG and AP", "facilitator guide", "assessment plan", "FG/AP missing", "append the assessment Q&A
   and rubric to the FG/AP", "update the FG/AP from the old version", or to find which WSQ courses
-  lack an FG/AP or still carry an old-format one. Kept in the repo's private assessment/fg-ap/;
+  lack an FG/AP or still carry an old-format one. Kept beside the deck/LG/LP in courseware/ (git-ignored);
   never pushed to GitHub.
 ---
 
@@ -83,17 +83,18 @@ install (`~/.claude/skills/wsq-fg-ap/examples/`) — the public wsqskills packag
    Writes the two PDF links via the full read-modify-write `update-course`, verifies each link is
    public and serves the right file, and that no other field changed.
 
-8. **Keep a copy in the course repo (private)** — copy the built FG + AP (`.docx` + `.pdf`) into
-   the local repo's **`assessment/fg-ap/`** (move any older FG/AP there into `assessment/fg-ap/archive/`).
+8. **Keep a copy in the course folder, beside the deck/LG/LP** — the built FG + AP (`.docx` + `.pdf`)
+   go into the folder that holds the slide deck (`courseware/`, or `courseware/courseware/` when nested;
+   older FG/AP into its `archive/`). They embed the answer keys, so the repo `.gitignore` (at `<course>/`
+   and `<course>/courseware/` — the git root may be either) must carry `**/FG_*`, `**/FG-*`,
+   `**/Assessment_Plan_*`, `**/AP-*`; never publish them to GitHub.
    For the whole catalogue: `python3 scripts/find_old.py --json fo.json` then
    `python3 scripts/sync_local.py fo.json "<Tertiary WSQ Projects dir>" --dry-run` (then real) — it
-   fetches every NEW FG/AP from Drive and moves legacy FG/AP out of `courseware/` (which GitHub
-   would publish) into `assessment/fg-ap/archive/`.
-   `assessment/` is never pushed to GitHub (`/github-push-course` excludes it), and from there
-   `/gdrive-push` pushes them to the `Facilitator Guide/` + `Assessment Plan/` folders through
-   `push_fgap.py --dir <repo>/assessment/fg-ap --code <TGS-…>` (same in-place logic as step 6),
-   and `/tms-push` (`lms_push.py`) sets `facilitatorGuideUrl` / `assessmentPlanUrl` from them when a
-   link is empty or mislinked.
+   fetches every NEW FG/AP from Drive into the deck folder and adds the ignore rules.
+   From there `/gdrive-push` pushes them to the `Facilitator Guide/` + `Assessment Plan/` folders
+   (`push_fgap.py --dir <deck folder> --code <TGS-…>`, same in-place logic as step 6), and
+   `/tms-push` (`lms_push.py`) sets `facilitatorGuideUrl` / `assessmentPlanUrl` when a link is empty
+   or mislinked.
 
 ## Appendix placement
 
@@ -131,6 +132,6 @@ fields); set `fg_appendix=False` only if the FG must be publishable — it then 
   data-file docstring and the report.
 - **Course data file location:** keep `course_<key>.py` in the course repo at
   `.claude/skills/courseware-build/fgap/` (git-ignored — its rubric is assessment content) and
-  build with `--out` to a scratch folder, then copy the outputs into `assessment/fg-ap/`.
+  build with `--out` to a scratch folder, then copy the outputs beside the deck in `courseware/` (git-ignored).
 - **PP rubric** for one-screenshot PP tasks: the first C criterion checks the screenshot comes from
   the named lab and shows the required element; the rest assess the written analysis.

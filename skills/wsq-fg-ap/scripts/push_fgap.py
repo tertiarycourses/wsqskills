@@ -82,7 +82,7 @@ def push(path, dry, override, shared):
 def push_files(lms_code, out, dry, shared=(), label=None, write_result=True):
     """Push the FG_*/Assessment_Plan_* .docx + .pdf found in `out` (plus any authored
     'Answer to *.docx') for the LMS course `lms_code`. Used by the CLI above and by
-    /gdrive-push (gdrive_push.py hands over the repo's assessment/fg-ap/ folder)."""
+    /gdrive-push (gdrive_push.py hands over the FG/AP found beside the deck)."""
     label = label or lms_code
     course_id, title = find_course(L, lms_code)
     lms = L.get_json(f"{L.API}/api/courses/edit-data?courseId={course_id}")["data"]

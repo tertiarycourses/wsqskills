@@ -70,8 +70,8 @@ than falling back to a remembered or previously used folder.
 | Learner Guide | `LG-*.docx` + `LG-*.pdf` + the slides `.pdf` |
 | Lesson Plan | `LP-*.docx` + `LP-*.pdf` |
 | Assessment | all `assessment/*.docx` (WA + PP papers and answer keys) |
-| Facilitator Guide | `FG_<code>_<title>_vN` `.docx` + `.pdf` from the private `assessment/fg-ap/` |
-| Assessment Plan | `Assessment_Plan_<code>_<title>_vN` `.docx` + `.pdf` from `assessment/fg-ap/` |
+| Facilitator Guide | `FG_<code>_<title>_vN` `.docx` + `.pdf` from beside the deck in `courseware/` (git-ignored) |
+| Assessment Plan | `Assessment_Plan_<code>_<title>_vN` `.docx` + `.pdf` from beside the deck (git-ignored) |
 
 FG/AP (built by the `wsq-fg-ap` skill) are pushed through that skill's `push_fgap.py`: the
 LMS-linked file is replaced **in place** (same Drive id — the LMS link keeps working, no LMS
@@ -202,3 +202,29 @@ the next push archives the Drive copy for you.
 **Mirror your tree flat.** The `labs/` tree maps 1:1 onto the Drive Activities folder,
 so a nested `labs/activities/` surfaces as `Activities/activities/…` and reads as a
 duplicate folder. Generated per-activity briefs belong at `labs/activity-NN-*/`.
+
+## HARD RULE — FG and AP are ALWAYS pushed (user rule, 18 Oct 2026)
+
+Every `/gdrive-push` run MUST also push the **Facilitator Guide and Assessment Plan** (DOCX + PDF) to
+the course folder's **`Facilitator Guide/`** and **`Assessment Plan/`** subfolders — a run that
+leaves them off Drive is **not finished**.
+
+1. **Source:** the courseware folder beside the deck/LG/LP (`courseware/`, or `courseware/courseware/`
+   when nested) — `FG_<code>_<title>_vN`, `Assessment_Plan_<code>_<title>_vN` (`.docx` + `.pdf`). They are
+   **git-ignored** there (`**/FG_*`, `**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*` in the repo
+   `.gitignore`) because they embed the answer keys; add those rules if missing. If no FG/AP exists at
+   all, build them with **`wsq-fg-ap`** before pushing — never skip.
+2. **Push them FIRST, not last.** The main run reaches FG/AP only after the whole `labs/` sync, which
+   can take a long time on large lab trees; run the FG/AP pusher up front so they are on Drive even if
+   the long sync stalls:
+   ```bash
+   python3 ~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py --dry-run --dir "<deck folder>" --code TGS-…
+   python3 ~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py          --dir "<deck folder>" --code TGS-…
+   ```
+   (The main run then finds them unchanged by MD5 and skips them.)
+3. **Version continuity:** before pushing, compare with the FG/AP already on Drive — never push a
+   lower version number than what is there; carry the existing Version Control rows forward.
+4. **Verify on Drive** (`rclone lsjson "gdrive:Facilitator Guide" …` / `"gdrive:Assessment Plan"`) that
+   the new vN `.docx` + `.pdf` are present, the PDFs kept their file ids (in-place update) and the old
+   versions sit in `archive/`. Report the FG/AP links with the courseware links.
+5. Hand over to **`/tms-push`**, which must set/verify the two trainer-only LMS links.

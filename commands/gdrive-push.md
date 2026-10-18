@@ -85,13 +85,14 @@ The **answer keys** (`Answer to …` / `Answers to …`) stay in the Drive folde
 | Learner Guide | the **learner slides PDF** and the **LG PDF** |
 | Lesson Plan | the **LP PDF** |
 | Assessment | **all four** assessment DOCX — both question papers **and** both answer keys |
-| **Facilitator Guide** | the **FG** `.docx` + `.pdf` from `assessment/fg-ap/` |
-| **Assessment Plan** | the **AP** `.docx` + `.pdf` from `assessment/fg-ap/` |
+| **Facilitator Guide** | the **FG** `.docx` + `.pdf` from beside the deck (git-ignored) |
+| **Assessment Plan** | the **AP** `.docx` + `.pdf` from beside the deck (git-ignored) |
 
 **Facilitator Guide + Assessment Plan.** Built by the **`wsq-fg-ap`** skill (WSQ cover page,
 Document Version Control Record, page-numbered TOC; the AP's Annexes carry the current
 assessment questions, the answer keys and the C/NYC rubric). Because they hold the answer
-keys they live in the repo's **private** `assessment/fg-ap/` folder (never GitHub). The
+keys they sit beside the deck/LG/LP in `courseware/` but are **git-ignored** (`**/FG_*`,
+`**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*`) — never GitHub. The
 pusher sends them to their **own** Drive folders — never `Lesson Plan/` — through
 wsq-fg-ap's `push_fgap.py`: the file the LMS already links is overwritten **in place** (same
 Drive file id, so the LMS link keeps working without an LMS save), its old content is copied to
@@ -104,3 +105,29 @@ Drive is the **trainer's store** and the only place the answer keys live. That i
 ## Then
 
 Run **`/tms-push`** to write these Drive links into the course record on lms-tms.tertiaryinfotech.com.
+
+## HARD RULE — FG and AP are ALWAYS pushed (user rule, 18 Oct 2026)
+
+Every `/gdrive-push` run MUST also push the **Facilitator Guide and Assessment Plan** (DOCX + PDF) to
+the course folder's **`Facilitator Guide/`** and **`Assessment Plan/`** subfolders — a run that
+leaves them off Drive is **not finished**.
+
+1. **Source:** the courseware folder beside the deck/LG/LP (`courseware/`, or `courseware/courseware/`
+   when nested) — `FG_<code>_<title>_vN`, `Assessment_Plan_<code>_<title>_vN` (`.docx` + `.pdf`). They are
+   **git-ignored** there (`**/FG_*`, `**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*` in the repo
+   `.gitignore`) because they embed the answer keys; add those rules if missing. If no FG/AP exists at
+   all, build them with **`wsq-fg-ap`** before pushing — never skip.
+2. **Push them FIRST, not last.** The main run reaches FG/AP only after the whole `labs/` sync, which
+   can take a long time on large lab trees; run the FG/AP pusher up front so they are on Drive even if
+   the long sync stalls:
+   ```bash
+   python3 ~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py --dry-run --dir "<deck folder>" --code TGS-…
+   python3 ~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py          --dir "<deck folder>" --code TGS-…
+   ```
+   (The main run then finds them unchanged by MD5 and skips them.)
+3. **Version continuity:** before pushing, compare with the FG/AP already on Drive — never push a
+   lower version number than what is there; carry the existing Version Control rows forward.
+4. **Verify on Drive** (`rclone lsjson "gdrive:Facilitator Guide" …` / `"gdrive:Assessment Plan"`) that
+   the new vN `.docx` + `.pdf` are present, the PDFs kept their file ids (in-place update) and the old
+   versions sit in `archive/`. Report the FG/AP links with the courseware links.
+5. Hand over to **`/tms-push`**, which must set/verify the two trainer-only LMS links.
