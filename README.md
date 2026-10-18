@@ -68,8 +68,9 @@ Or, once installed, use the bundled command:
 | `wsq-lesson-plan` / `tertiary-lesson-plan` | Lesson Plan DOCX — WSQ cover, version-control record, TOC, daily schedule tables. |
 | `wsq-learner-guide` / `tertiary-learner-guide` | Learner Guide DOCX + aligned Markdown mirror. |
 | `wsq-assessment` | **WA (SAQ)** + **PP or Case Study**, each as a question paper and an answer key. Enforces: follow the original paper, do not change the question count, do not change the instrument type, and full K/A coverage. |
+| `wsq-fg-ap` | **Facilitator Guide (FG)** + **Assessment Plan (AP)** — WSQ cover, version-control record, page-numbered TOC; the AP's Annexes A–E hold the current question papers, answer keys and C/NYC rubric. Aligned to the approved Course Proposal; rebuilds an old-format FG/AP from its old version (history carried forward). Kept in the private `assessment/fg-ap/` — never pushed to GitHub. |
 | `tertiary-course-slides` / `tertiary-ppt-design` | python-pptx deck generator and the visual design system it uses. |
-| `gdrive-push` | Push a course's courseware (slides PPT/PDF, LG, LP, assessments, labs) to its Google Drive folder — resolved from the course's **Courseware Link on LMS-TMS**, keyed on the `TGS-` code read out of the courseware itself. Archives superseded files (never deletes), then emits the verified LMS link block. |
+| `gdrive-push` | Push a course's courseware (slides PPT/PDF, LG, LP, assessments, labs, and the FG/AP into their own `Facilitator Guide/` + `Assessment Plan/` folders) to its Google Drive folder — resolved from the course's **Courseware Link on LMS-TMS**, keyed on the `TGS-` code read out of the courseware itself. Archives superseded files (never deletes), then emits the verified LMS link block. |
 | `create-tms-ato` **(ATO-only)** | Client-branded Training Management System document for an ATO / SSG submission. |
 | `gdrive-push-ato` **(ATO-only)** | Push TMS / ATO supporting docs to a Drive folder, archiving superseded versions. |
 
@@ -83,7 +84,7 @@ Or, once installed, use the bundled command:
 | `/assessment-gen` | Generate the WA (SAQ) + PP/Case Study — question papers and answer keys — mirroring the original paper. |
 | `/courseware-qa` | Audits the deck, LP, LG, labs **and the assessment set** against the published standards — renders pages to images and reports pass/fail. |
 | `/gdrive-push` | Push the courseware to the Drive folder (archiving superseded versions) and emit the viewer links. |
-| `/tms-push` | Set the courseware URLs on the LMS-TMS course record and attach the assessment — **question papers only; the answer keys never reach the LMS**. |
+| `/tms-push` | Set the courseware URLs (and the trainer-only Facilitator Guide / Assessment Plan URLs) on the LMS-TMS course record and attach the assessment — **question papers only; the answer keys never reach the LMS**. |
 | `/wsq-setup` | Install/update this whole toolchain in a project (or at user level) — runs the installer below. |
 
 The push logic lives in the **commands** (with their scripts in `scripts/`), not in skills.

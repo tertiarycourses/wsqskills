@@ -1,6 +1,6 @@
 ---
 name: gdrive-push
-description: Push the current WSQ courseware (slides PPT/PDF, Learner Guide, Lesson Plan, assessments) to the course's Google Drive courseware folder — resolved automatically from the course's Courseware Link on lms-tms.tertiaryinfotech.com — auto-archiving old versions, then output a verified link block (Trainer Slide PPT / Learner Slide PDF / LG PDF / LP PDF / Assessment DOCX) for the LMS. Use when the user runs /gdrive-push or asks to upload/push courseware to Google Drive.
+description: Push the current WSQ courseware (slides PPT/PDF, Learner Guide, Lesson Plan, assessments, Facilitator Guide + Assessment Plan) to the course's Google Drive courseware folder — resolved automatically from the course's Courseware Link on lms-tms.tertiaryinfotech.com — auto-archiving old versions, then output a verified link block (Trainer Slide PPT / Learner Slide PDF / LG PDF / LP PDF / Assessment DOCX) for the LMS. Use when the user runs /gdrive-push or asks to upload/push courseware to Google Drive.
 ---
 
 # GDrive Push — WSQ courseware to Google Drive
@@ -70,6 +70,13 @@ than falling back to a remembered or previously used folder.
 | Learner Guide | `LG-*.docx` + `LG-*.pdf` + the slides `.pdf` |
 | Lesson Plan | `LP-*.docx` + `LP-*.pdf` |
 | Assessment | all `assessment/*.docx` (WA + PP papers and answer keys) |
+| Facilitator Guide | `FG_<code>_<title>_vN` `.docx` + `.pdf` from the private `assessment/fg-ap/` |
+| Assessment Plan | `Assessment_Plan_<code>_<title>_vN` `.docx` + `.pdf` from `assessment/fg-ap/` |
+
+FG/AP (built by the `wsq-fg-ap` skill) are pushed through that skill's `push_fgap.py`: the
+LMS-linked file is replaced **in place** (same Drive id — the LMS link keeps working, no LMS
+save), only superseded FG/AP files move to `archive/` (Assessment Summary Records stay), and
+they never go to `Lesson Plan/`. A course with no FG/AP link is flagged for `/tms-push`.
 | Activities | the whole `labs/` tree (structure preserved) |
 
 **Never published — secrets and build artifacts.** The labs sync excludes `.env`,
@@ -168,3 +175,30 @@ server-side move to Archive (`moveto`) — there is no delete anywhere.
   in the browser (use the account that owns the courseware folder).
 - The `--drive-root-folder-id` flag scopes every call to the user-supplied folder,
   so the script cannot touch anything outside it.
+
+## Archiving is total — files AND folders
+
+Every push leaves the Drive folder showing **only the current courseware**. Anything
+superseded goes to `archive/`; nothing is ever deleted.
+
+| On Drive | What happens |
+|---|---|
+| A file the repo replaces | moved to `archive/` (rclone `--backup-dir`) |
+| A **folder** the repo no longer owns, still holding files | moved wholesale to `archive/` |
+| A **folder** left empty by the sync | purged — its files are already in `archive/` |
+| `archive/` itself | never touched |
+
+**Why the folder rule exists.** `rclone sync --backup-dir` relocates superseded
+*files* but leaves the *directories* that held them behind. On the InDesign course
+that stranded seven retired trainer folders (`1 Exercise Files`, `Package`,
+`flower arrangement Folder`, …) at the top level as empty shells — the push reported
+success while the folder still looked stale to anyone browsing it. `sweep_stale_dirs()`
+closes that gap by sweeping the directory level after the file sync.
+
+**The keep-set is the local tree.** Directories present in `labs/` are kept; everything
+else at that level is superseded. So retiring an activity is just deleting it locally —
+the next push archives the Drive copy for you.
+
+**Mirror your tree flat.** The `labs/` tree maps 1:1 onto the Drive Activities folder,
+so a nested `labs/activities/` surfaces as `Activities/activities/…` and reads as a
+duplicate folder. Generated per-activity briefs belong at `labs/activity-NN-*/`.

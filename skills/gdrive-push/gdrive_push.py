@@ -16,6 +16,8 @@ Routing (folders matched case-insensitively under the given root; created if mis
   Master Trainer Slides : slides .pptx + .pdf
   Learner Guide         : LG .docx + .pdf, plus the slides .pdf
   Lesson Plan           : LP .docx + .pdf
+  Facilitator Guide     : FG .docx + .pdf   } from the PRIVATE assessment/fg-ap/ folder, via the
+  Assessment Plan       : AP .docx + .pdf   } wsq-fg-ap skill's push_fgap (in-place, same file id)
   Assessment            : all assessment .docx (question papers + answer keys)
   Activities            : the whole labs/ tree (rclone sync with --backup-dir)
 
@@ -47,7 +49,10 @@ import zipfile
 
 REMOTE = os.environ.get("GDRIVE_REMOTE", "gdrive")
 API = os.environ.get("LMS_TMS_API", "https://lms-tms.tertiaryinfotech.com")
-CODE_RE = re.compile(r"\bTGS-\d{6,}\b")
+# No trailing \b: Office XML runs concatenate without separators, so the code is
+# routinely followed immediately by a letter ("TGS-2025052468Conducted by"), which a
+# word boundary would reject. (?!\d) still stops the digit run at its true end.
+CODE_RE = re.compile(r"\bTGS-\d{6,}(?!\d)")
 
 
 # ------------------------------------------- destination folder, resolved from the LMS
@@ -186,9 +191,43 @@ def course_code_from_courseware(repo):
     return next(iter(seen)), evidence
 
 
+def _lms_api_key():
+    """LMS-TMS authenticates API calls with a service key in the x-api-key header.
+    Without it every request is anonymous and returns 401, which silently pushed
+    this script onto the .env fallback. Same resolution order as lms_push.py."""
+    import re as _re
+    for name in ("LMS_TMS_API_KEY", "EXTERNAL_API_KEY_FOR_CLAWDBOT"):
+        v = os.environ.get(name, "").strip()
+        if v:
+            return v
+    home = os.path.expanduser("~")
+    for path in (os.path.join(".claude", "lms_tms_api_key"),
+                 os.path.join(".claude", ".env"), ".env",
+                 os.path.join(home, ".claude", "lms_tms_api_key"),
+                 os.path.join(home, ".claude", ".env")):
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        if path.endswith("lms_tms_api_key"):
+            v = text.strip()
+            if v:
+                return v
+        m = _re.search(r"^\s*(?:export\s+)?(?:LMS_TMS_API_KEY|EXTERNAL_API_KEY_FOR_CLAWDBOT)"
+                       r"\s*=\s*['\"]?([^'\"\n#]+)", text, _re.M)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
 def get_json(url):
+    headers = {"User-Agent": "Mozilla/5.0"}
+    key = _lms_api_key()
+    if key:
+        headers["x-api-key"] = key
     try:
-        with urllib.request.urlopen(url, timeout=60) as r:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=60) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         raise SystemExit(f"GET {url} -> {e.code}: {e.read()[:300].decode(errors='replace')}")
@@ -344,8 +383,56 @@ def push_folder(root, folder_path, files, dry):
             print(f"      view link (anyone with the link): {link}")
 
 
+def sweep_stale_dirs(root, folder_path, keep_names, arch_name, dry):
+    """Move whole leftover DIRECTORIES into archive/ and purge empty skeletons.
+
+    `rclone sync --backup-dir` relocates superseded FILES, but it leaves the
+    directories that held them behind — so a retired folder lingers at the top level
+    as an empty shell forever, which is exactly how a Drive folder ends up looking
+    stale even after a successful push. This sweeps the directory level too:
+
+      * a directory that still holds files  -> moved wholesale into archive/
+      * a directory left empty by the sync  -> purged (its files are already in
+        archive/, moved there by --backup-dir, so nothing is lost)
+
+    `keep_names` is the set of directories the local tree legitimately owns; anything
+    else at the top level is superseded material.
+    """
+    stale = [d["Name"] for d in list_dirs(root, folder_path)
+             if d["Name"] not in keep_names
+             and not d["Name"].strip().lower().startswith("archiv")]
+    if not stale:
+        return
+    for name in sorted(stale):
+        src = f"{REMOTE}:{folder_path}/{name}"
+        try:
+            n_files = len([l for l in rc(["lsf", src, "-R", "--files-only"], root).splitlines() if l.strip()])
+        except SystemExit:
+            n_files = -1          # unreadable: treat as non-empty and archive it
+        if n_files == 0:
+            print(f"    purge:   {name}/  (empty — its files are already in {arch_name}/)")
+            if not dry:
+                try:
+                    rc(["purge", src], root)
+                except SystemExit as e:
+                    print(f"      WARNING: could not purge '{name}' — {str(e)[:160]}; continuing")
+        else:
+            label = f"{n_files} file(s)" if n_files > 0 else "unreadable"
+            print(f"    archive: {name}/  ->  {arch_name}/  ({label})")
+            if not dry:
+                try:
+                    rc(["moveto", src, f"{REMOTE}:{folder_path}/{arch_name}/{name}"], root)
+                except SystemExit as e:
+                    print(f"      WARNING: could not archive '{name}' — {str(e)[:160]}; continuing")
+
+
 def push_labs(root, labs_dir, dry):
-    folder_path, real_name, created = find_or_create_dir(root, "", "Activities", "activit", dry)
+    # Reuse an existing "Labs" folder rather than creating a duplicate "Activities" beside it.
+    has_activities = any("activit" in d["Name"].strip().lower() for d in list_dirs(root, ""))
+    if has_activities:
+        folder_path, real_name, created = find_or_create_dir(root, "", "Activities", "activit", dry)
+    else:
+        folder_path, real_name, created = find_or_create_dir(root, "", "Activities", "lab", dry)
     arch_name = "archive"
     excludes = {arch_name}
     if not created:
@@ -368,7 +455,12 @@ def push_labs(root, labs_dir, dry):
     # only, and leave .env.example/.env.sample matched by nothing (so they sync).
     # rclone matches a leading "/" at the sync root; a bare name matches at any depth.
     # Use the bare form for directories so BOTH labs/.venv and labs/x/.venv are caught.
+    # .mcp.json carries MCP server env blocks with live API tokens (Apify, Supabase, …)
+    # and settings.local.json is personal machine config; both are routinely gitignored,
+    # so git never warns about them — but rclone does not read .gitignore.
+    # .playwright-mcp/ holds console/page debug dumps that can contain submitted form data.
     for pat in (".env", "*.pem", "*.key",
+                ".mcp.json", "settings.local.json", ".playwright-mcp/**",
                 ".venv/**", "venv/**", "node_modules/**",
                 "__pycache__/**", "*.py[cod]", ".git/**",
                 "chroma_db/**", ".ipynb_checkpoints/**"):
@@ -391,6 +483,9 @@ def push_labs(root, labs_dir, dry):
         print(f"    upload:  {name}")
     print(f"    labs sync: {len(set(copied))} file(s) uploaded, {len(set(moved))} archived "
           f"(unchanged files skipped automatically)")
+    # The file sync leaves retired DIRECTORIES behind; sweep them into archive/ too.
+    keep = {n for n in os.listdir(labs_dir) if os.path.isdir(os.path.join(labs_dir, n))}
+    sweep_stale_dirs(root, folder_path, keep, arch_name, dry)
 
 
 def is_learner_guide(n):
@@ -501,6 +596,42 @@ def resolve_root(repo, given, force):
     return given_id
 
 
+FGAP_NAME = re.compile(r"^\s*(FG[_ -]|Facilitator[ _]Guide|Assessment[_ ]Plan|AP[_ -])", re.I)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# wsq-fg-ap is a sibling skill: this file lives in <.claude>/skills/gdrive-push/ or <.claude>/scripts/.
+FGAP_PUSHER = next((p for p in (
+    os.path.expanduser("~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py"),
+    os.path.join(_HERE, "..", "wsq-fg-ap", "scripts", "push_fgap.py"),
+    os.path.join(_HERE, "..", "skills", "wsq-fg-ap", "scripts", "push_fgap.py"),
+) if os.path.exists(p)), os.path.expanduser("~/.claude/skills/wsq-fg-ap/scripts/push_fgap.py"))
+
+
+def push_fg_ap(repo, dry):
+    """Facilitator Guide + Assessment Plan -> the course's 'Facilitator Guide/' and
+    'Assessment Plan/' Drive folders (NOT Lesson Plan/). Source: the repo's PRIVATE
+    assessment/fg-ap/ folder (FG_<code>_<title>_vN + Assessment_Plan_<code>_<title>_vN, .docx
+    and .pdf, built by the wsq-fg-ap skill). Delegates to wsq-fg-ap's push_fgap, which replaces
+    the LMS-linked file IN PLACE (same Drive file id, so the LMS link keeps working and no LMS
+    save is needed), archives only superseded FG/AP files (never Assessment Summary Records),
+    and reports any course whose FG/AP link must be (re)set by /tms-push."""
+    src = os.path.join(repo, "assessment", "fg-ap")
+    if not os.path.isdir(src) or not any(FGAP_NAME.match(f) for f in os.listdir(src)):
+        print("  Facilitator Guide / Assessment Plan: no assessment/fg-ap/ builds — skipped")
+        return
+    if not os.path.exists(FGAP_PUSHER):
+        print(f"  ! FG/AP found in {src} but the wsq-fg-ap skill is not installed ({FGAP_PUSHER}) — skipped")
+        return
+    code, _ = course_code_from_courseware(repo)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("push_fgap", FGAP_PUSHER)
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, os.path.dirname(FGAP_PUSHER))
+    spec.loader.exec_module(mod)
+    res = mod.push_files(code, src, dry, write_result=False)
+    for field, (name, url) in (res.get("needs_lms_link") or {}).items():
+        print(f"  ! {field} must be set on the LMS -> run /tms-push   ({name}: {url})")
+
+
 def main():
     argv = sys.argv[1:]
     dry = "--dry-run" in argv
@@ -540,9 +671,23 @@ def main():
     if not deck_ppt:
         raise SystemExit(f"No versioned slide deck found in {cw}")
     deck_pdf = os.path.splitext(deck_ppt)[0] + ".pdf"
-    lg_docx = newest(os.path.join(cw, "LG-*.docx")); lg_pdf = newest(os.path.join(cw, "LG-*.pdf"))
-    lp_docx = newest(os.path.join(cw, "LP-*.docx")); lp_pdf = newest(os.path.join(cw, "LP-*.pdf"))
-    assessments = sorted(glob.glob(os.path.join(repo, "assessment", "*.docx")))
+    # Courses name these either "LG-*.docx" or "Learner Guide - *.docx" (same for the LP),
+    # so try the short prefix first and fall back to the spelled-out name.
+    def newest_either(*patterns):
+        for pat in patterns:
+            hit = newest(os.path.join(cw, pat))
+            if hit:
+                return hit
+        return None
+
+    lg_docx = newest_either("LG-*.docx", "Learner Guide*.docx")
+    lg_pdf = newest_either("LG-*.pdf", "Learner Guide*.pdf")
+    lp_docx = newest_either("LP-*.docx", "Lesson Plan*.docx")
+    lp_pdf = newest_either("LP-*.pdf", "Lesson Plan*.pdf")
+    # Facilitator Guide + Assessment Plan are NOT routed here: they hold the answer keys, live in
+    # the private assessment/fg-ap/ folder and go to their own Drive folders (see push_fg_ap).
+    assessments = sorted(f for f in glob.glob(os.path.join(repo, "assessment", "*.docx"))
+                         if not FGAP_NAME.match(os.path.basename(f)))
 
     routing = [
         ("Master Trainer Slides", "master trainer", [deck_ppt, deck_pdf]),
@@ -567,6 +712,7 @@ def main():
         push_labs(root, labs_dir, dry)
     else:
         print("  Activities: no labs/ or activities/ folder found — skipped")
+    push_fg_ap(repo, dry)
     if dry:
         print("Dry run complete — nothing was modified.")
         return

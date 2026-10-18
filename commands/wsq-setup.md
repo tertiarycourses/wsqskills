@@ -31,7 +31,7 @@ node /tmp/wsqskills/bin/install.js $ARGUMENTS
 
 ## What it installs
 
-- **Skills** — `courseware-build`, `wsq-slides`, `wsq-lesson-plan`, `wsq-learner-guide`, `wsq-assessment`, and the `tertiary-*` generators + design system.
+- **Skills** — `courseware-build`, `wsq-slides`, `wsq-lesson-plan`, `wsq-learner-guide`, `wsq-assessment`, `wsq-fg-ap` (Facilitator Guide + Assessment Plan), and the `tertiary-*` generators + design system.
 - **Commands** — `/courseware-gen`, `/assessment-gen`, `/courseware-qa`, `/gdrive-push`, `/tms-push`, `/wsq-setup`.
 - **Agent** — `courseware-qa`.
 - **Scripts** — `gdrive_push.py`, `lms_push.py` (used by the push commands).

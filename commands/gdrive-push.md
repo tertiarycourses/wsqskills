@@ -1,5 +1,5 @@
 ---
-description: Push this course's courseware (PPT + PDF, Learner Guide, Lesson Plan, assessments) to the user-provided Google Drive courseware folder — archiving superseded versions into archive/ first, never deleting, and emitting anyone-with-link viewer links.
+description: Push this course's courseware (PPT + PDF, Learner Guide, Lesson Plan, assessments, Facilitator Guide + Assessment Plan) to the user-provided Google Drive courseware folder — archiving superseded versions into archive/ first, never deleting, and emitting anyone-with-link viewer links.
 argument-hint: <google-drive-courseware-folder-link>
 ---
 
@@ -85,6 +85,19 @@ The **answer keys** (`Answer to …` / `Answers to …`) stay in the Drive folde
 | Learner Guide | the **learner slides PDF** and the **LG PDF** |
 | Lesson Plan | the **LP PDF** |
 | Assessment | **all four** assessment DOCX — both question papers **and** both answer keys |
+| **Facilitator Guide** | the **FG** `.docx` + `.pdf` from `assessment/fg-ap/` |
+| **Assessment Plan** | the **AP** `.docx` + `.pdf` from `assessment/fg-ap/` |
+
+**Facilitator Guide + Assessment Plan.** Built by the **`wsq-fg-ap`** skill (WSQ cover page,
+Document Version Control Record, page-numbered TOC; the AP's Annexes carry the current
+assessment questions, the answer keys and the C/NYC rubric). Because they hold the answer
+keys they live in the repo's **private** `assessment/fg-ap/` folder (never GitHub). The
+pusher sends them to their **own** Drive folders — never `Lesson Plan/` — through
+wsq-fg-ap's `push_fgap.py`: the file the LMS already links is overwritten **in place** (same
+Drive file id, so the LMS link keeps working without an LMS save), its old content is copied to
+`archive/` first, and only superseded FG/AP files are archived — Assessment Summary Records and
+anything else in those folders stay put. If the course has no FG/AP link yet (or it points
+outside the folder), the push says so — run `/tms-push` to set it.
 
 Drive is the **trainer's store** and the only place the answer keys live. That is exactly why they must travel no further: `/tms-push` attaches **only the two question papers** to the LMS, and `assessment/` is never pushed to GitHub.
 

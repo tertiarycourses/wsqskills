@@ -8,3 +8,6 @@ lms_tms_api_key
 **/lms_tms_api_key
 .env
 .env.*
+
+# wsq-fg-ap worked examples hold live courses' rubric/answer content — private, user-level only
+skills/wsq-fg-ap/examples/

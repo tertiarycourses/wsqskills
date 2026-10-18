@@ -1,5 +1,5 @@
 ---
-description: Update the course on lms-tms.tertiaryinfotech.com — set the Trainer Slides / Learner Slides / Learner Guide / Lesson Plan / Activities-Lab URLs from the course's Google Drive folder, and attach the assessment. QUESTION PAPERS ONLY (WA + PP/CS); the answer keys are trainer-only and never reach the LMS.
+description: Update the course on lms-tms.tertiaryinfotech.com — set the Trainer Slides / Learner Slides / Learner Guide / Lesson Plan / Activities-Lab URLs from the course's Google Drive folder, set the trainer-only Facilitator Guide / Assessment Plan URLs, and attach the assessment. QUESTION PAPERS ONLY (WA + PP/CS); the answer keys are trainer-only and never reach the LMS.
 argument-hint: [course-code | drive-folder-link]   (both optional — resolved from the repo + the LMS)
 ---
 
@@ -47,6 +47,8 @@ If every source is empty the API returns **401** — stop and ask the user for t
    | **Activities/Lab URL** | the **Activities** FOLDER itself (the labs are a tree, not one file) |
    | **Written Assessment** | the **WA (SAQ) question paper** — `WA (SAQ) - <Title> - <VER>.docx` |
    | **Practical Performance** *or* **Case Study** | the **PP** *or* **CS** question paper — whichever instrument this course uses |
+   | **Facilitator Guide URL** *(trainer-only)* | the newest FG `.pdf` in **Facilitator Guide** (optional — skipped if none) |
+   | **Assessment Plan URL** *(trainer-only)* | the newest AP `.pdf` in **Assessment Plan** (optional; never an Assessment Summary Record) |
 
    **Question-paper filenames the resolver accepts.** House naming varies between courses, and a
    paper the resolver does not recognise is reported as *missing* — so the LMS silently keeps
@@ -73,6 +75,19 @@ The LMS stores each instrument **twice**, and the course page renders the **`ass
 A course has **exactly one** practical instrument. Set the one it has and **clear the other** (`{link: "", enabled: false}`) — otherwise a stale PP link survives on a Case Study course, which is precisely how the LMS ends up serving the wrong paper. `lms_push.py` does this automatically from whichever question paper it finds on Drive, and aborts if it finds both.
 
 Note the LMS **normalises Drive URLs** (it strips `?usp=sharing`), so verify by **file ID**, not by string equality.
+
+## Facilitator Guide + Assessment Plan — trainer-only fields
+
+`facilitatorGuideUrl` / `assessmentPlanUrl` are rendered only to Trainer / Developer / Admin /
+Training Provider and are **never** returned by the learner endpoint — that is why the FG and AP
+may embed the answer keys and rubric (the AP's Annexes do). Build them with the **`wsq-fg-ap`**
+skill and push them with `/gdrive-push`. When `/gdrive-push` replaced them **in place** the LMS
+link already serves the new file and no `/tms-push` is needed for them; run it when the push
+reported a course with an empty or mislinked FG/AP. To set only these two:
+`lms_push.py --only facilitatorGuideUrl --only assessmentPlanUrl`.
+
+**Every update-course save** (this script, CourseEditor, `tms_fgap.py`) deletes and re-creates the
+learning units with new ids, orphaning learner progress — save only for a real change.
 
 ## The answer-key rule
 

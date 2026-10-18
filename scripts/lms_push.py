@@ -115,9 +115,15 @@ FOLDERS = {
 
 
 def is_answer_key(name):
-    """'Answer to …' / 'Answers to …' — the marking guide. TRAINER-ONLY: it lives on Drive and
-    is NEVER attached to the LMS, a learner-visible field, or GitHub."""
-    return re.match(r"^\s*answers?\s+to\b", name.strip(), re.I) is not None
+    """The marking guide — 'Answer to …' / 'Answers to …', or any name containing 'Answer Key',
+    'Answer-Key', 'Model Answer' or 'Marking Guide' (e.g. 'WA-<Title>-v3.6-Answer-Key.docx').
+    TRAINER-ONLY: it lives on Drive and is NEVER attached to the LMS, a learner-visible field,
+    or GitHub. (Only matching 'Answer to …' once let '…-Answer-Key.docx' be chosen as the
+    question paper.)"""
+    n = name.strip()
+    return (re.match(r"^\s*answers?\s+to\b", n, re.I) is not None
+            or re.search(r"answer[\s_-]*keys?|model[\s_-]*answers?|marking[\s_-]*guide", n, re.I)
+            is not None)
 
 
 # ---------------------------------------------------------------- Google Drive
@@ -256,7 +262,34 @@ def collect_links(root):
     # learners need the folder so they can open any of them.
     take_folder("activitiesUrl", "activities", root, out, missing)
 
+    # ---- Facilitator Guide + Assessment Plan (TRAINER-ONLY fields: the LMS shows them only to
+    # Trainer / Developer / Admin / Training Provider and never returns them to learners — which is
+    # why they may carry the answer keys and rubric). Optional: a course without the folders, or
+    # without a built FG/AP, keeps its current link and is not reported as missing.
+    take_fgap("facilitatorGuideUrl", "Facilitator Guide", re.compile(r"^\s*(FG[_ -]|Facilitator)", re.I), root, out)
+    take_fgap("assessmentPlanUrl", "Assessment Plan", re.compile(r"^\s*(Assessment[_ ]?Plan|AP[_ -])", re.I), root, out)
+
     return out, missing
+
+
+FGAP_NOT = re.compile(r"summary|record|answer|attendance|feedback|candidate|copy of", re.I)
+
+
+def take_fgap(field, canonical, name_re, root, out):
+    """Newest FG / AP PDF in its own Drive folder ('Facilitator Guide/', 'Assessment Plan/' —
+    pushed there by /gdrive-push or the wsq-fg-ap skill). Assessment Summary Records and other
+    documents that share the folder are never picked."""
+    dirs = rc(["lsjson", f"{REMOTE}:", "--dirs-only"], root, parse=True)
+    match = next((d for d in dirs if d["Name"].strip().lower() == canonical.lower()), None)
+    if not match:
+        return
+    files = files_in(root, match["Name"])
+    f, hits = pick(files, lambda n: n.lower().endswith(".pdf") and name_re.match(n) and not FGAP_NOT.search(n))
+    if not f:
+        return
+    if len(hits) > 1:
+        print(f"  ! {len(hits)} candidate PDFs in '{match['Name'].strip()}' — using the newest '{f['Name']}'")
+    out[field] = (f["Name"], share_link(root, f"{match['Name']}/{f['Name']}", f["ID"]))
 
 
 def take_folder(field, folder_key, root, out, missing):
@@ -270,7 +303,14 @@ def take_folder(field, folder_key, root, out, missing):
     # courseware folders but too harsh here: a course may legitimately have no
     # labs. Resolve it leniently and report a miss instead.
     dirs = rc(["lsjson", f"{REMOTE}:", "--dirs-only"], root, parse=True)
-    match = (next((d for d in dirs if d["Name"].strip().lower() == canonical.lower()), None)
+    # Technical courseware uses Labs; non-technical courseware uses Activities.
+    # Treat either exact name as canonical, but never guess when both exist.
+    labs_match = next((d for d in dirs if d["Name"].strip().lower() == "labs"), None)
+    activities_match = next((d for d in dirs if d["Name"].strip().lower() == "activities"), None)
+    if labs_match and activities_match:
+        raise SystemExit("Both 'Labs' and 'Activities' exist on Drive; refusing to choose an LMS hands-on folder.")
+    match = (labs_match or activities_match
+             or next((d for d in dirs if d["Name"].strip().lower() == canonical.lower()), None)
              or next((d for d in dirs if hint in d["Name"].strip().lower()), None))
     if not match:
         missing.append(f"{FIELD_LABELS[field]}: no '{canonical}' folder on Drive "
@@ -293,7 +333,10 @@ def take_folder(field, folder_key, root, out, missing):
 
 # ------------------------------------------------------- course code (authoritative)
 
-CODE_RE = re.compile(r"\bTGS-\d{6,}\b")
+# No trailing \b: Office XML runs concatenate without separators, so the code is
+# routinely followed immediately by a letter ("TGS-2025052468Conducted by"), which a
+# word boundary would reject. (?!\d) still stops the digit run at its true end.
+CODE_RE = re.compile(r"\bTGS-\d{6,}(?!\d)")
 
 
 def codes_in_docx_or_pptx(path):
@@ -414,6 +457,12 @@ def build_payload(course, urls):
     payload = {k: v for k, v in course.items() if k not in ("id", "topics", "assessments",
                                                             "isLeaderboardEnabled", "approvedTrainers")}
     payload["isGamified"] = course.get("isLeaderboardEnabled") or False
+    # edit-data returns favoriteTrainers as a LIST, but update-course stores it as a
+    # " | "-joined STRING (as CourseEditor sends it). Passing the list back makes Postgres
+    # write an array literal ('{"{}"}') that nests one level deeper on every push — drop
+    # those junk entries and send the joined string.
+    payload["favoriteTrainers"] = " | ".join(
+        t for t in (course.get("favoriteTrainers") or []) if t and not t.lstrip().startswith("{"))
     payload["learningUnits"] = [
         {"id": t["id"], "title": t["title"], "position": i + 1,
          "subtopics": [{"id": s["id"], "title": s["title"], "position": j + 1}
@@ -463,6 +512,8 @@ FIELD_LABELS = {
     "caseStudyLink": "Case Study (question paper)",
     "practicalPerformanceAssessmentLink": "Practical Performance (question paper)",
     "activitiesUrl": "Activities/Lab URL",
+    "facilitatorGuideUrl": "Facilitator Guide URL (trainer-only)",
+    "assessmentPlanUrl": "Assessment Plan URL (trainer-only)",
 }
 
 
