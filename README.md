@@ -49,6 +49,33 @@ Or, once installed, use the bundled command:
 /wsq-setup --user         # update ~/.claude
 ```
 
+### Just one skill
+
+Every skill folder has its own **`INSTALL.md`** covering dependencies, requirements, a one-skill
+`npx degit` command and a ready-to-paste prompt. For example:
+
+```bash
+npx degit tertiarycourses/wsqskills/skills/wsq-assessment ~/.claude/skills/wsq-assessment
+```
+
+| Skill | Install guide |
+|---|---|
+| `courseware-build` | [skills/courseware-build/INSTALL.md](skills/courseware-build/INSTALL.md) |
+| `wsq-slides` | [skills/wsq-slides/INSTALL.md](skills/wsq-slides/INSTALL.md) |
+| `wsq-lesson-plan` | [skills/wsq-lesson-plan/INSTALL.md](skills/wsq-lesson-plan/INSTALL.md) |
+| `wsq-learner-guide` | [skills/wsq-learner-guide/INSTALL.md](skills/wsq-learner-guide/INSTALL.md) |
+| `wsq-assessment` | [skills/wsq-assessment/INSTALL.md](skills/wsq-assessment/INSTALL.md) |
+| `wsq-fg-ap` | [skills/wsq-fg-ap/INSTALL.md](skills/wsq-fg-ap/INSTALL.md) |
+| `wsq-brochure` | [skills/wsq-brochure/INSTALL.md](skills/wsq-brochure/INSTALL.md) |
+| `tertiary-course-slides` | [skills/tertiary-course-slides/INSTALL.md](skills/tertiary-course-slides/INSTALL.md) |
+| `tertiary-lesson-plan` | [skills/tertiary-lesson-plan/INSTALL.md](skills/tertiary-lesson-plan/INSTALL.md) |
+| `tertiary-learner-guide` | [skills/tertiary-learner-guide/INSTALL.md](skills/tertiary-learner-guide/INSTALL.md) |
+| `tertiary-ppt-design` | [skills/tertiary-ppt-design/INSTALL.md](skills/tertiary-ppt-design/INSTALL.md) |
+| `gdrive-push` | [skills/gdrive-push/INSTALL.md](skills/gdrive-push/INSTALL.md) |
+| `lms-push` | [skills/lms-push/INSTALL.md](skills/lms-push/INSTALL.md) |
+| `create-tms-ato` | [skills/create-tms-ato/INSTALL.md](skills/create-tms-ato/INSTALL.md) |
+| `gdrive-push-ato` | [skills/gdrive-push-ato/INSTALL.md](skills/gdrive-push-ato/INSTALL.md) |
+
 ### Verify
 
 ```
@@ -63,13 +90,14 @@ Or, once installed, use the bundled command:
 
 | Skill | What it does |
 |---|---|
-| `courseware-build` | Single-source build pipeline — one content module drives the PPT, LP, LG and labs index so they can't drift apart. |
+| `courseware-build` | Single-source build pipeline: one content module drives the PPT, LP, LG and labs index, so they can't drift apart. It offers two deck designs, the all-white house style or the Claude Code course design (`ccdeck.py`), plus a use-case **labs** variant (`data_labs.py`, `reference-usecase-labs/`). |
 | `wsq-slides` | Slide-deck house standards (admin slide order, trainer profile cards, assessment flow, visual component system). |
 | `wsq-lesson-plan` / `tertiary-lesson-plan` | Lesson Plan DOCX — WSQ cover, version-control record, TOC, daily schedule tables. |
 | `wsq-learner-guide` / `tertiary-learner-guide` | Learner Guide DOCX + aligned Markdown mirror. |
 | `wsq-assessment` | **WA (SAQ)** + **PP or Case Study**, each as a question paper and an answer key. Enforces: follow the original paper, do not change the question count, do not change the instrument type, and full K/A coverage. |
 | `wsq-fg-ap` | **Facilitator Guide (FG)** + **Assessment Plan (AP)** — WSQ cover, version-control record, page-numbered TOC; the AP's Annexes A–E hold the current question papers, answer keys and C/NYC rubric. Aligned to the approved Course Proposal; rebuilds an old-format FG/AP from its old version (history carried forward). Kept in the private `assessment/fg-ap/` — never pushed to GitHub. |
-| `tertiary-course-slides` / `tertiary-ppt-design` | python-pptx deck generator and the visual design system it uses. |
+| `tertiary-course-slides` / `tertiary-ppt-design` | python-pptx deck generator and the visual design system it uses (plus `reskin_claude_theme.py` to re-theme an existing deck). |
+| `wsq-brochure` | Professional Word and PDF brochures for active WSQ (TGS-) courses, with funding cards. It archives the old brochure, publishes the new one and links it to the course. |
 | `gdrive-push` | Push a course's courseware (slides PPT/PDF, LG, LP, assessments, labs, and the FG/AP into their own `Facilitator Guide/` + `Assessment Plan/` folders) to its Google Drive folder — resolved from the course's **Courseware Link on LMS-TMS**, keyed on the `TGS-` code read out of the courseware itself. Archives superseded files (never deletes), then emits the verified LMS link block. |
 | `create-tms-ato` **(ATO-only)** | Client-branded Training Management System document for an ATO / SSG submission. |
 | `gdrive-push-ato` **(ATO-only)** | Push TMS / ATO supporting docs to a Drive folder, archiving superseded versions. |

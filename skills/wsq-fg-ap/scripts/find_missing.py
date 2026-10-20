@@ -24,7 +24,7 @@ with ThreadPoolExecutor(8) as ex:
     full = list(ex.map(lambda c: L.get_json(f"{L.API}/api/courses/edit-data?courseId={c['id']}")["data"], items))
 E = lambda v: not (v or "").strip()
 rows = [x for x in full if (E(x.get("facilitatorGuideUrl")) or E(x.get("assessmentPlanUrl")))
-        and (want is None or x.get("courseType") == want)]
+        and (want is None or x.get("courseType") == want or (want == "WSQ" and x.get("courseType") == "CASL"))]  # CASL = WSQ (user rule)
 print(f"{len(rows)} of {len(full)} TGS courses missing FG and/or AP" + (f" (courseType={want})" if want else ""))
 for x in sorted(rows, key=lambda x: E(x.get("courseLink"))):
     print(f"{x['courseCode']:16} {x.get('courseType') or '-':8} {x.get('renewedStatus') or '-':10} "

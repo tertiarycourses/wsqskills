@@ -32,8 +32,28 @@ Apply these when generating or refining a course/training deck (python-pptx).
 
 ## Structure of a course deck
 1. Cover → admin (digital attendance/TRAQOM, trainer, ground rules, lesson plan, learning outcomes, assessment).
-2. Per topic: a **section divider**, concept slides (what / why / how, with cards & comparisons), then per activity: **overview → workflow screenshot → one-step-per-slide → green "Test it"**.
+2. Per topic: a **section divider**, then FOR EACH LAB: the concept slides that lab applies (what / why / how, with cards & comparisons) → the lab itself: **overview → workflow screenshot → one-step-per-slide → green "Test it"**. Knowledge → lab, interleaved per lab — never all concepts first and then the labs back to back (see the Knowledge → Lab hard rule below).
 3. **Lunch/tea-break** divider slides; recap slides at the end of each day; a Thank-You close.
+
+## HARD RULE — Knowledge → Lab (every lab is preceded by its own concepts)
+
+The deck ALWAYS flows **knowledge → lab**: the concept slides a lab applies come immediately
+before that lab, and the lab follows them.
+
+- Within a topic, interleave: *concepts for Lab A → Lab A → concepts for Lab B → Lab B*.
+  **Never** put all of a topic's concept slides first and then run its labs back to back.
+- Place each concept before the **first** lab that applies it — never after. Example: the
+  human-in-the-loop and guardrail slides sit after Lab 3 and directly before the HITL lab
+  (Lab 4), not bunched at the top of Topic 2.
+- No lab starts cold. If a lab has no concept slides of its own, write them (from the lab's
+  content and the Learner Guide) and place them before that lab.
+- A tea/lunch break or day boundary may fall between a concept block and its lab; another
+  topic's content may not.
+- Keep all three artifacts in the same order: the Lesson Plan timetable runs concepts → lab for
+  each lab, and the Learner Guide prints "Key Concepts for Lab N" directly before each lab.
+- **Check before delivery:** list the deck's slide titles in order and confirm every lab block
+  is preceded by its own concept slides. A concept slide that comes after the lab it supports
+  is a defect.
 
 ## Consistency & alignment
 - Activity titles and topic numbering must **match the Learner Guide and Lesson Plan exactly**.

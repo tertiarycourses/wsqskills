@@ -41,8 +41,8 @@ for _cand in (os.path.join(REPO, ".claude/skills/tertiary-lesson-plan"),
 import prodoc  # cover page + version control + page numbers (same as LP/LG)
 
 # ─── EDIT PER COURSE ────────────────────────────────────────────────────────
-TITLE       = "Application Integration with Docker and Kubernetes"
-COURSE_CODE = "TGS-2021010366"
+TITLE       = "Neo4j Professional Graph Database Course"
+COURSE_CODE = "TGS-2023036640"
 # ────────────────────────────────────────────────────────────────────────────
 # The cover page renders prodoc's module-level TGS constant. Override it so the
 # assessment cover shows THIS course's ref (works with either prodoc version —
@@ -60,9 +60,12 @@ def _logo(name):
             return p
     return None
 ORG_LOGO    = _logo("tertiary-infotech-logo.png")
-COURSE_LOGO = _logo("docker-k8s-course-logo.png")   # None if absent → Tertiary-only cover (as LP/LG)
+COURSE_LOGO = _logo("neo4j-course-logo.png")   # None if absent → Tertiary-only cover (as LP/LG)
 
-Q_VER, A_VER = "v5", "v5"   # single standardised version across all four files
+Q_VER, A_VER = "v6", "v6"   # single standardised version across all four files
+# Durations come from the approved Assessment Plan v5.0: WA 1 hr, PP 1 hr.
+WA_DURATION = "1 hour"
+PP_DURATION = "1 hour"
 BRAND = RGBColor(0x1F, 0x6F, 0xEB); DARK = RGBColor(0x11, 0x18, 0x27); GREY = RGBColor(0x55, 0x5B, 0x66)
 # Assessments carry the cover page only — no Document Version Control Record.
 
@@ -70,229 +73,150 @@ BRAND = RGBColor(0x1F, 0x6F, 0xEB); DARK = RGBColor(0x11, 0x18, 0x27); GREY = RG
 # (criterion, context, question, [model-answer points]) — each traces to the course slides.
 WRITTEN = [
  ("K1",
-  "Containers have largely replaced virtual machines as the unit of application packaging. A VM virtualises "
-  "hardware and runs a full guest operating system on a hypervisor, while a container packages just the "
-  "application and its dependencies.",
-  "What are the differences between a Virtual Machine and a container, and why do these differences matter in "
-  "modern application development?",
-  ["A VM virtualises hardware and runs a full guest OS on a hypervisor; a container shares the host OS kernel "
-   "and packages only the application plus its dependencies.",
-   "VMs are heavier: gigabytes in size, boot in seconds–minutes, and carry hypervisor overhead "
-   "(e.g. VMware, VirtualBox, EC2).",
-   "Containers are lighter: megabytes in size, start in milliseconds, with minimal overhead "
-   "(e.g. Docker, containerd).",
-   "Why it matters: containers pack many more workloads per host, give consistent 'build once, run anywhere' "
-   "environments, and start/scale fast — ideal for microservices and CI/CD. "
-   "(Slides: Why Containers — Virtual Machines vs Containers / How It Works — Docker Architecture)"]),
+  "Before you can install or configure a graph database you must understand what it actually stores. Neo4j "
+  "implements the property graph model, which is built from a small, fixed set of elements — and it is those "
+  "elements, not tables and rows, that you design with.",
+  "What are three key elements essential for building a graph database, and how does each function within the "
+  "database structure?",
+  ["NODES — the entities in the domain (a Person, a Movie, a Course). A node is the graph equivalent of a row, "
+   "drawn as a circle, and is what a query normally starts from and returns.",
+   "RELATIONSHIPS — the typed, directed connections between two nodes, for example (:Person)-[:ACTED_IN]->(:Movie). "
+   "A relationship must always have exactly one type and one direction, and it connects exactly two nodes. "
+   "Relationships are stored data, not computed at query time from a foreign key, which is what makes traversal fast.",
+   "PROPERTIES — key/value pairs holding the actual data, for example {name: 'Tom Hanks'}. Crucially, properties "
+   "live on BOTH nodes and relationships — the 'roles' value belongs on the ACTED_IN relationship, not on the "
+   "person or the movie.",
+   "LABELS (also accepted as a key element) — tags such as :Person or :Movie that group nodes into sets. A node "
+   "may carry several labels or none, and adding a label is a cheap way to narrow the starting set of a query.",
+   "How they work together: labels group the nodes, properties hold the data on both nodes and relationships, and "
+   "relationships connect the nodes so the engine can traverse from one to the next. "
+   "(Slides: The Property Graph Model / Nodes and Labels / Relationships / Properties on Nodes and Relationships)"]),
  ("K2",
-  "A Docker image is built automatically from a text recipe. Getting the instructions and their order right "
-  "controls both what the image contains and how fast it rebuilds.",
-  "How do you create a Docker image, and what are the key instructions in a Dockerfile?",
-  ["A Dockerfile is a text recipe of instructions Docker runs to build an image automatically; you build it "
-   "with `docker build -t <name> .`.",
-   "Key instructions: FROM (base image), WORKDIR, COPY, RUN, ENV, EXPOSE, VOLUME, and CMD / ENTRYPOINT.",
-   "Each instruction creates a cached layer; unchanged layers are reused for fast rebuilds. Order matters — put "
-   "rarely-changing steps first (COPY requirements.txt + RUN pip install BEFORE COPY . .) to keep dependencies "
-   "cached, and use a .dockerignore to keep junk out of the build context.",
-   "CMD sets a default, overridable command; ENTRYPOINT sets a fixed executable with args appended. "
-   "(Slides: Building Images — What is a Dockerfile? / Layers & Cache / CMD vs ENTRYPOINT)"]),
+  "Storing and extracting data accurately means being able to perform the full set of data-management operations. "
+  "Every database supports the same four fundamental operations, and Cypher has a clause for each.",
+  "What are the four CRUD operations typically used in a database, what role does each play in managing data, and "
+  "which Cypher clause performs each one in Neo4j?",
+  ["CREATE — adds new data. In Cypher this is the CREATE clause, or more commonly MERGE, which is get-or-create: "
+   "it matches the pattern if it already exists and creates it only if it does not.",
+   "READ — retrieves existing data. In Cypher this is MATCH, normally combined with WHERE to filter and RETURN to "
+   "project the columns you want back.",
+   "UPDATE — changes data that already exists. In Cypher this is SET, which adds or updates properties and labels; "
+   "REMOVE deletes a property or a label, and setting a property to null has the same effect as removing it.",
+   "DELETE — removes data. In Cypher this is DELETE for a relationship or a childless node, and DETACH DELETE to "
+   "remove a node together with all of its relationships. A node that still has relationships cannot be removed "
+   "with a plain DELETE — Neo4j refuses, to protect referential integrity.",
+   "Why each matters: together the four operations are how a database administrator keeps data updated, stored and "
+   "extracted accurately and according to set protocols. "
+   "(Slides: CRUD in Cypher / MERGE is get-or-create / Deleting Safely)"]),
  ("K3",
-  "Docker runs containers on a single host. As applications grow you need to run and manage many containers "
-  "reliably across a cluster of machines.",
-  "What are the benefits of using Kubernetes for deploying and managing containerised applications?",
-  ["Docker runs containers on one host; Kubernetes orchestrates them across a cluster of nodes.",
-   "It self-heals (restarts failed Pods), scales workloads up and down, and performs rolling updates with no "
-   "downtime.",
-   "It is declarative: you describe the desired state in YAML and Kubernetes continuously makes it true; "
-   "kubectl is the CLI (get / describe / apply / delete / scale / rollout).",
-   "Architecture: a Control Plane (API Server, etcd, Scheduler, Controller Manager) drives Worker Nodes "
-   "(kubelet, kube-proxy) that run your Pods. "
-   "(Slides: Orchestration — Why Kubernetes? / How It Works — Cluster Architecture)"]),
+  "Every database system has a query language, and the language shapes how you think about the data. Neo4j's "
+  "language is declarative and pattern-based rather than table-based.",
+  "What is the primary query language used in Neo4j, and what are its typical functionalities?",
+  ["The primary query language is CYPHER — a declarative, pattern-matching language. You describe the PATTERN you "
+   "want using ASCII art and the engine decides how to find it; you do not write the traversal algorithm yourself. "
+   "Cypher is now the basis of the ISO GQL standard.",
+   "Pattern syntax: parentheses are nodes ( ), square brackets type a relationship [ ], dashes and an arrow give "
+   "direction -->, a colon introduces a label (:Person), and braces filter by property {name: 'Tom Hanks'}.",
+   "Reading data: MATCH finds the pattern, WHERE filters it, RETURN projects the columns; ORDER BY, SKIP, LIMIT and "
+   "DISTINCT shape which rows come back.",
+   "Writing data: CREATE, MERGE (with ON CREATE SET / ON MATCH SET), SET, REMOVE, DELETE and DETACH DELETE.",
+   "Analysing data: aggregation with count(), sum(), avg(), min(), max() and collect(); pipelining with WITH; "
+   "isolated CALL {} subqueries; list and pattern comprehensions; and the CASE expression.",
+   "Administration and tuning: Cypher also administers the server — SHOW DATABASES, CREATE USER, GRANT/DENY, SHOW "
+   "TRANSACTIONS — and tunes queries with EXPLAIN, PROFILE, indexes, constraints and $parameters. "
+   "(Slides: What is Cypher? / The Cypher Pattern Syntax / Anatomy of a Read Query)"]),
  ("K4",
-  "In Kubernetes a Pod's IP address changes every time it restarts, scales or is updated, so clients cannot "
-  "target Pods directly. Services solve this.",
-  "Why do Pods need Services, and what are the main types of Service in Kubernetes and how does each function?",
-  ["Pod IPs change on every restart, scale or update, so you can't rely on them; a Service gives a stable "
-   "address and load-balances across the Pods it selects (by labels).",
-   "ClusterIP — internal only; reachable from inside the cluster for service-to-service traffic (the default).",
-   "NodePort — opens a fixed port (30000–32767) on every node, giving external access to the Service.",
-   "LoadBalancer — provisions an external (cloud) load balancer with a single external IP, extending NodePort; "
-   "the labs use ClusterIP and NodePort. "
-   "(Slide: Networking — Why Services?)"]),
+  "When adding nodes it matters which clause you choose, because the two available clauses behave very differently "
+  "if the same script is run more than once — which has direct consequences for data integrity and for who is "
+  "allowed to run imports against a production database.",
+  "What are the differences between the CREATE and MERGE clauses, and when should each be used to manage data "
+  "entries in the database?",
+  ["CREATE always creates a new node or relationship. It does not look up whether the data already exists, so it is "
+   "faster — but running the same CREATE twice produces TWO nodes and duplicates the data.",
+   "MERGE is get-or-create: it first looks for the pattern, uses the existing node if it finds one, and creates it "
+   "only if it does not. Running the same MERGE twice leaves exactly one node — the script is idempotent.",
+   "MERGE can behave differently in each case using ON CREATE SET (runs only when the node is created) and "
+   "ON MATCH SET (runs only when it already existed); a plain SET after them runs either way.",
+   "Use CREATE when you are certain the data is clean and unique and you need the speed — typically a bulk first "
+   "load into an empty database.",
+   "Use MERGE for imports, upserts and anything that may be re-run — which in practice is most administration work, "
+   "because it is what prevents duplicate data.",
+   "Performance note: MERGE looks the node up first, so it needs a supporting index (normally created by a "
+   "uniqueness constraint) or it will scan every node of that label. Create the constraint BEFORE the import. "
+   "(Slides: CREATE vs MERGE — Choosing Correctly / MERGE with ON CREATE and ON MATCH)"]),
  ("K5",
-  "Not every workload runs forever. Alongside long-running Deployments, Kubernetes provides objects for work "
-  "that finishes.",
-  "What is the difference between a Job and a CronJob in Kubernetes, and when should each be used?",
-  ["A Job runs one or more Pods to completion — it runs to success and then stops, and does not restart on "
-   "success; use it for finite batch work (e.g. a one-off TaskBoard report or a database migration).",
-   "A CronJob runs Jobs on a schedule using standard cron syntax; use it for recurring scheduled work "
-   "(e.g. a nightly cleanup or backup).",
-   "Contrast with a Deployment, which keeps long-running Pods alive indefinitely (like a web server) — "
-   "Jobs and CronJobs are for work that is meant to finish. "
-   "(Slides: Persist & Schedule — Storage & Batch Workloads / Lab 19 — Jobs & CronJobs)"]),
+  "Analysing database performance means measuring a query rather than guessing about it. Consider the following "
+  "Cypher query:\n\n"
+  "MATCH (p:Person)-[:ACTED_IN]->(m:Movie)\n"
+  "WHERE  p.name = 'Tom Hanks'\n"
+  "AND exists {(p)-[:DIRECTED]->(m)}\n"
+  "RETURN m.title",
+  "Which Cypher clause can be used to analyse the total number of rows retrieved from the graph by this query, and "
+  "what else does it report that helps you improve performance?",
+  ["PROFILE is the clause. Prefixing the query with PROFILE executes it and returns the full execution plan "
+   "annotated with the ACTUAL number of rows and the number of 'db hits' at every operator.",
+   "Rows tell you how much data each step produced; db hits tell you how many times the engine had to touch the "
+   "store, and db hits are the real measure of query cost — lower is faster.",
+   "EXPLAIN is the related clause: it shows the same plan with the planner's ESTIMATES but does NOT run the query. "
+   "Use EXPLAIN to inspect an expensive or destructive query safely, and PROFILE to measure one for real.",
+   "Reading the plan: an operator named AllNodesScan or NodeByLabelScan means every node was examined, which is the "
+   "signal to add an index on the filtered property. NodeIndexSeek means the index was used.",
+   "Improving this query: create an index on Person.name so the query seeks rather than scans, and note that "
+   "wrapping the property in a function such as toLower() would defeat that index. "
+   "(Slides: EXPLAIN vs PROFILE / PROFILE tells you the truth / Making a Slow Query Fast)"]),
+ ("K6",
+  "A graph data model is rarely right the first time. Maintaining a database over its life means changing the model "
+  "as use cases change or as queries prove too slow, and doing so in a controlled, measurable way.",
+  "What are the steps involved in refactoring a graph, and how do they contribute to better data management and "
+  "performance?",
+  ["Step 1 — MEASURE FIRST. PROFILE the slow query and record its db hits, so the refactoring can be justified with "
+   "evidence rather than opinion.",
+   "Step 2 — IDENTIFY the cause in the plan: a label scan, a property being tested on every node, or duplicated "
+   "data spread across many nodes.",
+   "Step 3 — CHOOSE the refactoring. The three standard ones are: (a) ADD A LABEL to a subset of nodes, e.g. "
+   "SET p:Actor, which narrows the starting set; (b) TURN A REPEATED PROPERTY INTO A NODE, e.g. a duplicated "
+   "language string becomes a Language node joined by IN_LANGUAGE, which turns a scan into a traversal; "
+   "(c) SPECIALISE THE RELATIONSHIP TYPE, e.g. ACTED_IN_1995 instead of ACTED_IN plus a year filter.",
+   "Step 4 — APPLY it with Cypher, typically MATCH + SET for a label, or UNWIND + collect() + MERGE to create the "
+   "new nodes and relationships, then remove the now-redundant property so the value is stored only once.",
+   "Step 5 — ADD supporting indexes or constraints on the new labels and properties.",
+   "Step 6 — RE-MEASURE. PROFILE the same query again and compare the db hits; a refactoring that does not reduce "
+   "them is not worth its cost.",
+   "Step 7 — RE-TEST EVERY USE CASE, because a change that speeds one query can break or slow another.",
+   "How it contributes: refactoring removes duplicated data (so values cannot drift out of sync), reduces the work "
+   "the engine does per query, and keeps the model aligned with the questions the application actually asks. "
+   "(Slides: Refactoring is expected, not exceptional / The Three Refactorings You Will Use / Turning a Property "
+   "Into a Node)"]),
 ]
 
 # ---------------------------------------------------------------- PRACTICAL (ACTIVITY-BASED)
 SCENARIO = (
- "You have joined a startup as a DevOps engineer. The team is shipping a small web application and you own the "
- "full path from a single container to a Kubernetes cluster: containerise a Flask app and publish it to Docker "
- "Hub, stand up a multi-service stack with Docker Compose, then migrate the workload to Kubernetes — deploying "
- "and troubleshooting a Pod, exposing it with a Service, and giving it persistent storage. Complete the four "
- "tasks below; each mirrors a hands-on activity you did in class. For each task, paste your Dockerfile / YAML "
- "and a screenshot of your output as evidence.")
+ "XYZ Streaming, a leading online streaming platform, is migrating from its existing relational database to Neo4j "
+ "in order to improve the personalised movie recommendations it offers its users. You have joined the project as "
+ "the database administrator and you own the work end to end: installing and configuring the Neo4j environment, "
+ "migrating the movie, person and viewing-history data into the graph accurately, troubleshooting the problems "
+ "that arise during and after the migration, configuring user access so that analysts can read the data without "
+ "being able to change it, analysing and improving query performance so recommendations return quickly, and "
+ "putting a backup and ongoing maintenance procedure in place so that user preferences and viewing histories are "
+ "never lost.\n\n"
+ "Complete the three tasks below. Each one mirrors a hands-on lab you completed in class. For every task, paste "
+ "your Cypher (or shell commands) and a screenshot of the output as evidence.")
 
 # (label, criterion, task prompt, box caption, model-answer build steps citing the activity)
-BOX_CAP = "Paste your Dockerfile / YAML and a screenshot of your output in the box below"
+BOX_CAP = "Paste your Cypher / commands and a screenshot of your output in the box below"
 PRACTICAL = [
- ("Task 1", "LO1",
-  "Containerise a Flask application (Docker). You are given a simple Flask note-taking app (app.py and "
-  "requirements.txt). "
-  "Part A — Write a Dockerfile that: uses python:3.12-slim; sets WORKDIR to /app; copies requirements.txt and "
-  "installs deps with pip install --no-cache-dir; copies the rest of the code; sets ENV DATA_DIR=/app/data and "
-  "APP_PORT=5000; declares /app/data as a VOLUME; EXPOSEs 5000; and runs the app with python app.py. "
-  "Part B — Build the image as notes-app, run it with the container port mapped to 5001 on the host, add a note "
-  "with curl -X POST -d \"note=Hello Docker\" http://localhost:5001/add and view it with curl "
-  "http://localhost:5001/notes. "
-  "Part C — Tag the image as <your-username>/notes-app:v1, push it to Docker Hub, and state the command someone "
-  "else would run to pull and use it. (Labs 3-4 — Build image · Lab 9 — Docker Hub.)",
+ ('Task 1', 'A1, A2',
+  'INSTALL, CONFIGURE AND LOAD THE DATABASE. Part A — Describe how you set up the Neo4j environment for this project: state which deployment you chose (Neo4j Desktop, Sandbox or AuraDB), how you created and started the database, and give the Cypher you ran to confirm the server responds and to record its version and edition. Part B — Write the Cypher to import the supplied person data from a CSV file into the graph. Your import must create a uniqueness constraint BEFORE loading, use a clause that makes the script safe to re-run without creating duplicates, and convert the numeric CSV values to the correct type. Part C — Once the data is loaded, write the Cypher query that returns the name, born and died properties of all people who HAVE a value for their died property AND who were born after 1985. In this graph it returns 6 rows. (Labs 2, 3 and 11.)',
   BOX_CAP,
-  "Part A — Dockerfile:\n"
-  "FROM python:3.12-slim\n"
-  "WORKDIR /app\n"
-  "COPY requirements.txt .\n"
-  "RUN pip install --no-cache-dir -r requirements.txt\n"
-  "COPY . .\n"
-  "ENV DATA_DIR=/app/data\n"
-  "ENV APP_PORT=5000\n"
-  "VOLUME /app/data\n"
-  "EXPOSE 5000\n"
-  "CMD [\"python\", \"app.py\"]\n\n"
-  "Part B — Build & run:\n"
-  "docker build -t notes-app .\n"
-  "docker run -d -p 5001:5000 notes-app\n"
-  "curl -X POST -d \"note=Hello Docker\" http://localhost:5001/add\n"
-  "curl http://localhost:5001/notes\n\n"
-  "Part C — Push to Docker Hub:\n"
-  "docker tag notes-app <your-username>/notes-app:v1\n"
-  "docker login\n"
-  "docker push <your-username>/notes-app:v1\n"
-  "# Someone else pulls & runs:\n"
-  "docker pull <your-username>/notes-app:v1\n"
-  "docker run -p 5001:5000 <your-username>/notes-app:v1"),
- ("Task 2", "LO2",
-  "Deploy a multi-service site with Docker Compose. Stand up a WordPress site backed by a MySQL database. "
-  "Part A — Write a docker-compose.yml with two services: db using image mysql:8.0 with env "
-  "MYSQL_ROOT_PASSWORD=rootpass, MYSQL_DATABASE=wordpress, MYSQL_USER=wpuser, MYSQL_PASSWORD=wppass and a named "
-  "volume db-data mounted at /var/lib/mysql; and wordpress using image wordpress:latest, mapping host port 8080 "
-  "to container port 80, with env WORDPRESS_DB_HOST=db, WORDPRESS_DB_USER=wpuser, WORDPRESS_DB_PASSWORD=wppass, "
-  "WORDPRESS_DB_NAME=wordpress, and depends_on db. "
-  "Part B — Start the stack with docker compose up -d, confirm both services with docker compose ps, and open "
-  "http://localhost:8080 to reach the WordPress setup page. (Labs 10-12 — Docker Compose.)",
+  "Part A - Environment setup (Lab 2):\nNeo4j Desktop: create a Project, Add > Local DBMS, set a\npassword, choose the version, then Start and wait for\nthe status to read ACTIVE. Open Neo4j Browser on\nhttp://localhost:7474/browser/ (Bolt on 7687).\nAuraDB alternative: console.neo4j.io > New Instance >\nAuraDB Free, and DOWNLOAD the credentials file, because\nthe generated password is shown only once.\nVerify the server responds and record what you are\nrunning:\nRETURN 'Neo4j is running' AS status, datetime() AS ts;\nCALL dbms.components() YIELD name, versions, edition\nRETURN name, versions, edition;\nSHOW DATABASES;\n\nPart B - Import the CSV (Lab 11). Create the constraint\nFIRST: it enforces\nuniqueness and creates the index that makes MERGE fast,\nnot a label scan.\nCREATE CONSTRAINT person_id_unique IF NOT EXISTS\nFOR (p:Person) REQUIRE p.id IS UNIQUE;\n\nLOAD CSV WITH HEADERS FROM 'file:///persons.csv' AS row\nMERGE (p:Person {id: toInteger(row.id)})\nSET p.name  = row.name,\n    p.born  = toInteger(row.born),\n    p.died  = toInteger(row.died);\n\nMERGE (not CREATE) makes the script idempotent:\nre-running it updates the\nexisting nodes instead of duplicating them. toInteger()\nis\nrequired because\nthe comparison in Part C would silently match nothing.\n\nPart C - The required query (Lab 7). A missing property\nis\nnull, so the test\nmust be IS NOT NULL; null never equals anything, so\np.died\n<> null is wrong:\nMATCH (p:Person)\nWHERE p.died IS NOT NULL\n  AND p.born > 1985\nRETURN p.name AS name, p.born AS born, p.died AS died\nORDER BY p.born;\n\nExpected: 6 rows. (If the dataset stores born as a date\nrather than an integer, the predicate becomes\np.born.year > 1985.)\nEvidence: a screenshot of the constraint created, the\nimport summary and the 6-row result."),
+ ('Task 2', 'A3, A4, A5',
+  "TROUBLESHOOT, CONTROL ACCESS AND ANALYSE PERFORMANCE. Part A — Troubleshooting. Show the total number of rows retrieved from the graph by fine-tuning the query below, and state the total. Then explain which clause you used to obtain that figure and what it told you about how the query executed.\n\nMATCH (p:Person)-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(p)\nWHERE p.name = 'Tom Hanks'\nRETURN m.title\n\nPart B — User access. An analyst at XYZ Streaming must be able to read the recommendation graph but must NOT be able to change it. Write the Cypher to create the user and a custom role, grant that role only the privileges it needs, assign it to the user, and audit exactly what the role can do. Part C — Performance. Write a Cypher query that retrieves the movies released after the year 2000 together with the set of actors for each movie, and a second query that finds all Person nodes with a born year of 1980 ordered by the born property. Then state one specific change you would make to improve the performance of the second query, and how you would prove the improvement. (Labs 6, 7, 8, 9 and 17.)",
   BOX_CAP,
-  "Part A — docker-compose.yml:\n"
-  "services:\n"
-  "  db:\n"
-  "    image: mysql:8.0\n"
-  "    environment:\n"
-  "      MYSQL_ROOT_PASSWORD: rootpass\n"
-  "      MYSQL_DATABASE: wordpress\n"
-  "      MYSQL_USER: wpuser\n"
-  "      MYSQL_PASSWORD: wppass\n"
-  "    volumes:\n"
-  "      - db-data:/var/lib/mysql\n"
-  "  wordpress:\n"
-  "    image: wordpress:latest\n"
-  "    ports:\n"
-  "      - \"8080:80\"\n"
-  "    environment:\n"
-  "      WORDPRESS_DB_HOST: db\n"
-  "      WORDPRESS_DB_USER: wpuser\n"
-  "      WORDPRESS_DB_PASSWORD: wppass\n"
-  "      WORDPRESS_DB_NAME: wordpress\n"
-  "    depends_on:\n"
-  "      - db\n"
-  "volumes:\n"
-  "  db-data:\n\n"
-  "Part B — Run & verify:\n"
-  "docker compose up -d\n"
-  "docker compose ps        # both services Up\n"
-  "# Browse http://localhost:8080 -> WordPress setup page"),
- ("Task 3", "LO3",
-  "Deploy and troubleshoot a Pod in Kubernetes. "
-  "1) Create the namespace ckad-prep. 2) In it, create a Pod named mypod with image nginx:2.3.5 exposing port "
-  "80. 3) Identify why the container will not start and write the root cause to pod-error.txt. 4) Change the "
-  "Pod's image to nginx:1.15.12. 5) List the Pod and confirm it is Running. 6) Shell into the container, run ls, "
-  "note the output, and exit. 7) Retrieve the Pod's IP address. 8) Run a temporary busybox Pod, shell in and "
-  "wget the nginx Pod on port 80. 9) Show the logs of mypod. 10) Delete the Pod and the namespace. "
-  "(Labs 13-14 — Pods & Namespaces.)",
+  "Part A - Troubleshooting and measuring (Lab 9):\nPROFILE MATCH (p:Person)-[:ACTED_IN]->(m:Movie)\n              <-[:DIRECTED]-(p)\nWHERE p.name = 'Tom Hanks'\nRETURN m.title;\n\nPROFILE executes the query and annotates every operator\nwith the ACTUAL rows\nand db hits, so it reports the total rows retrieved. In\nthe Movie graph this\npattern - a person who both acted in AND directed the\nsame\nmovie - returns\n1 row (That Thing You Do!). State the figure your\ndataset\nreturns.\nEXPLAIN is the alternative when the query must NOT be\nrun:\nit shows the same plan with estimated rows instead.\nWhat it tells you: if the plan opens with\nNodeByLabelScan\nor AllNodesScan, every Person node was examined and\nan index on Person.name is missing.\n\nPart B - User access control (Lab 17). All user\nadministration runs on the SYSTEM database:\n:use system\nCREATE USER analyst IF NOT EXISTS\nSET PASSWORD 'ChangeMe123!' CHANGE REQUIRED;\n\nCREATE ROLE recommendation_reader IF NOT EXISTS;\nGRANT ACCESS ON DATABASE neo4j TO recommendation_reader;\nGRANT MATCH {*} ON GRAPH neo4j NODES *\n  TO recommendation_reader;\nGRANT MATCH {*} ON GRAPH neo4j RELATIONSHIPS *\n  TO recommendation_reader;\nGRANT ROLE recommendation_reader TO analyst;\n\nAudit what the role can actually do - this is the query\nyou run in a security review:\nSHOW ROLE recommendation_reader PRIVILEGES AS COMMANDS;\nSHOW USERS;\n\nOnly MATCH (read) privileges are granted, so the analyst\ncan query but cannot CREATE, SET or DELETE. To hide a\nsensitive property from an otherwise-readable role, add\na\nDENY - a DENY always overrides a GRANT:\nDENY READ {email} ON GRAPH neo4j NODES User\n  TO recommendation_reader;\nCHANGE REQUIRED forces a password change at first login.\n\nPart C - Performance queries (Labs 7 and 8):\n// Movies released after 2000 with the set of actors for\n// each\nMATCH (m:Movie)<-[:ACTED_IN]-(a:Person)\nWHERE m.released > 2000\nRETURN m.title AS movie, collect(a.name) AS actors\nORDER BY m.released DESC;\n\n// All Person nodes born in 1980, ordered by born\nMATCH (p:Person)\nWHERE p.born = 1980\nRETURN p.name AS name, p.born AS born\nORDER BY p.born;\n\nImprovement and proof: create an index on the filtered\nproperty so the planner seeks instead of scanning -\nCREATE INDEX person_born_index IF NOT EXISTS\nFOR (p:Person) ON (p.born);\nSHOW INDEXES YIELD name, state;   // wait until the\nstate\nis ONLINE, or it will not be used\nThen PROFILE the same query again and compare the db\nhits\nbefore and after. The operator should change from\nNodeByLabelScan to NodeIndexSeek and the db-hit count\nshould fall substantially. Note that wrapping the\nproperty in a function (e.g. toLower()) would defeat the\nindex.\nEvidence: both profiles, the SHOW INDEXES output and the\nprivilege audit."),
+ ('Task 3', 'A6, A7',
+  'BACK UP THE DATABASE AND MAINTAIN THE MODEL. Part A — Backup and recovery. Describe and give the commands for the procedure you would use to back up the XYZ Streaming database and to prove that the backup is actually usable. State clearly what must be done to the database before an offline dump, and the one verification step teams most often skip. Part B — Ongoing data maintenance. Write the Cypher query that refactors the graph to add specialised relationships using the APOC library, so that a query for the movies an actor appeared in during a particular year no longer has to filter on a property. Explain what this refactoring improves and what it costs. Part C — State two checks you would run regularly to monitor the health of the database, and what each one would tell you. (Labs 13 and 17.)',
   BOX_CAP,
-  "1. Create namespace:\n"
-  "kubectl create namespace ckad-prep\n"
-  "2. Create the Pod (bad image):\n"
-  "kubectl run mypod --image=nginx:2.3.5 --port=80 -n ckad-prep\n"
-  "3. Diagnose — image nginx:2.3.5 does not exist -> ImagePullBackOff:\n"
-  "kubectl get pod -n ckad-prep            # STATUS: ImagePullBackOff\n"
-  "kubectl describe pod mypod -n ckad-prep # Events: manifest not found\n"
-  "echo \"Image nginx:2.3.5 does not exist on Docker Hub.\" > pod-error.txt\n"
-  "4. Fix the image:\n"
-  "kubectl set image pod mypod mypod=nginx:1.15.12 -n ckad-prep\n"
-  "5. Verify Running:\n"
-  "kubectl get pod -n ckad-prep            # STATUS: Running\n"
-  "6. Shell in (run ls, then exit):\n"
-  "kubectl exec -it mypod -n ckad-prep -- /bin/sh\n"
-  "7. Pod IP:\n"
-  "kubectl get pods -o wide -n ckad-prep\n"
-  "8. wget from a temporary busybox Pod:\n"
-  "kubectl run busybox --image=busybox --rm -it --restart=Never -n ckad-prep -- wget -O- <pod-ip>:80\n"
-  "9. Render logs:\n"
-  "kubectl logs mypod -n ckad-prep\n"
-  "10. Clean up:\n"
-  "kubectl delete pod mypod -n ckad-prep\n"
-  "kubectl delete namespace ckad-prep"),
- ("Task 4", "LO4",
-  "Kubernetes Services and persistent storage. "
-  "Part A — Create a deployment named myapp with 2 replicas of image nginx exposing container port 80. Expose "
-  "it so it is reachable from inside the cluster, and verify with a temporary busybox Pod running wget against "
-  "the Service. Then change the Service type so the Pods are reachable from outside the cluster and wget it "
-  "from outside. "
-  "Part B — Create a PersistentVolume my-pv of 1Gi using hostPath /tmp/k8s-data, and a PersistentVolumeClaim "
-  "my-pvc requesting 500Mi; verify the PVC is Bound. Create a Pod storage-pod (image busybox) that mounts the "
-  "PVC at /data and writes \"hello from storage\" to /data/message.txt. Delete and recreate the Pod, verify the "
-  "data persists, then clean up all resources. (Labs 15 — Deployments · 17 — Services · 18 — Storage.)",
-  BOX_CAP,
-  "Part A — Routing traffic:\n"
-  "kubectl create deployment myapp --image=nginx --replicas=2 --port=80\n"
-  "kubectl expose deployment myapp --port=80 --target-port=80          # ClusterIP\n"
-  "kubectl run tmp --image=busybox --rm -it --restart=Never -- wget -O- myapp:80\n"
-  "# External access — switch to NodePort:\n"
-  "kubectl delete service myapp\n"
-  "kubectl expose deployment myapp --type=NodePort --port=80 --target-port=80\n"
-  "kubectl get svc myapp                      # note the 3xxxx NodePort\n"
-  "wget -O- localhost:<NodePort>\n\n"
-  "Part B — Persistent storage:\n"
-  "# pv.yaml\n"
-  "apiVersion: v1\n"
-  "kind: PersistentVolume\n"
-  "metadata: { name: my-pv }\n"
-  "spec:\n"
-  "  capacity: { storage: 1Gi }\n"
-  "  accessModes: [ReadWriteOnce]\n"
-  "  hostPath: { path: /tmp/k8s-data }\n"
-  "# pvc.yaml\n"
-  "apiVersion: v1\n"
-  "kind: PersistentVolumeClaim\n"
-  "metadata: { name: my-pvc }\n"
-  "spec:\n"
-  "  accessModes: [ReadWriteOnce]\n"
-  "  resources: { requests: { storage: 500Mi } }\n"
-  "kubectl apply -f pv.yaml && kubectl apply -f pvc.yaml\n"
-  "kubectl get pv,pvc                          # STATUS: Bound\n"
-  "# storage-pod mounts my-pvc at /data and writes message.txt\n"
-  "kubectl apply -f pod.yaml\n"
-  "kubectl exec storage-pod -- cat /data/message.txt   # hello from storage\n"
-  "kubectl delete pod storage-pod && kubectl apply -f pod.yaml\n"
-  "kubectl exec storage-pod -- cat /data/message.txt   # data persists\n"
-  "kubectl delete pod storage-pod; kubectl delete pvc my-pvc; kubectl delete pv my-pv"),
+  "Part A - Backup and restore (Lab 17). An offline dump\nrequires\nthe database to be STOPPED first - the step most often\nmissed:\n\n# 1. Stop the DBMS in Neo4j Desktop.\n\n# 2. Dump the database (run from the DBMS folder):\nbin/neo4j-admin database dump neo4j --to-path=./backups\n\n# 3. Verify the dump file, and note its size and\n# timestamp:\nls -lh ./backups/neo4j.dump\n\n# 4. THE STEP TEAMS SKIP - restore into a SEPARATE\n# database\n#    to prove the backup is usable:\nbin/neo4j-admin database load restored \\\n  --from-path=./backups --overwrite-destination=true\n\n# 5. Register the restored database, then compare the\n# counts:\n:use system\nCREATE DATABASE restored IF NOT EXISTS;\nSHOW DATABASES;\n:use restored\nMATCH (n) RETURN count(n) AS restoredNodeCount;\n\nA backup that has never been restored is not a backup -\nit is\nan untested assumption. On Enterprise Edition or AuraDB\nan\nONLINE backup can be taken while the database keeps\nserving\nqueries; AuraDB takes daily backups automatically. The\nrunbook\nshould record what is backed up, how often, where it is\nstored,\nhow long it is retained and who verifies the restore.\n\nPart B - Refactor to specialised relationships with APOC\n(Lab 13):\nMATCH (a:Actor)-[:ACTED_IN]->(m:Movie)\nWHERE m.released IS NOT NULL\nCALL apoc.merge.relationship(a,\n  'ACTED_IN_' + left(toString(m.released), 4),\n  {}, {}, m, {}\n) YIELD rel\nRETURN count(rel) AS `Number of relationships merged`;\n\napoc.merge.relationship creates relationship types\nwhich plain Cypher cannot do - the type name is built\nfrom the\nmovie's year. The query then becomes:\nMATCH (a:Actor)-[:ACTED_IN_1995]->(m:Movie)\nWHERE a.name = 'Tom Hanks'\nRETURN m.title AS Movie;\n\nWhat it improves: the traversal follows ONLY the\nrelationships\nof that type, so the engine never visits the actor's\nother\nmovies at all - no property filter is evaluated.\nWhat it costs: the graph now holds far more distinct\nrelationship types, storage grows, and every write must\nmaintain both the generic and the specialised\nrelationship.\nApply it only where PROFILE shows the gain is real.\n(If APOC is not installed, install it from the\ndatabase's\nPlugins tab in Neo4j Desktop and restart.)\n\nPart C - Regular monitoring checks (Lab 17), any two of:\n\n// status of every database; first check when\n// unreachable\nSHOW DATABASES;\n\n// running queries and elapsed time; stop one with\n// TERMINATE TRANSACTION '<id>'\nSHOW TRANSACTIONS;\n\n// an index stuck POPULATING silently slows its queries\nSHOW INDEXES YIELD name, state, populationPercent;\n\n// the integrity rules actually being enforced\nSHOW CONSTRAINTS;\n\n// capacity and growth reporting\nCALL apoc.meta.stats() YIELD nodeCount, relCount;\n\nEvidence: the dump file listing, the restored node count\nmatching the original, the APOC refactor count and the\noutput\nof your two monitoring checks."),
 ]
 
 # ---------------------------------------------------------------- doc helpers
@@ -404,7 +328,10 @@ def instructions(doc, minutes_text):
 def grading(doc, what):
     heading(doc, "Grading")
     para(doc, what, size=11, after=12)
-    for ln in ["Grade: _______  (C / NYC)",
+    # Label contract for the TMS assessor stamper (ai-lms-tms lib/assessment/assessorStamp.ts):
+    # "Assessor Name:", "Assessor NRIC:", "Date:" and "Signature:" — each followed by an
+    # underscore blank on page 2, straight after the Instructions. Do not rename the labels.
+    for ln in ["Grade: C / NYC (delete as appropriate)",
                "Assessor Name: __________________________   Assessor NRIC: ________________",
                "Date: ________________________                    Signature: ____________________"]:
         p = para(doc, ln, size=11, after=FILL_GAP)
@@ -426,7 +353,7 @@ def build_wa(answers):
     para(doc, f"Course Code: {COURSE_CODE}", size=11, color=GREY, align=WD_ALIGN_PARAGRAPH.CENTER, after=12)
     if not answers:
         # Page 2 — candidate information, instructions and grading; questions begin on the next page.
-        candidate_block(doc); instructions(doc, "1 hour")
+        candidate_block(doc); instructions(doc, WA_DURATION)
         grading(doc, "Candidate has answered all written questions and demonstrated the underpinning "
                      "knowledge required for the course learning outcomes.")
         page_break(doc)
@@ -461,7 +388,7 @@ def build_pp(answers):
     para(doc, f"Course Code: {COURSE_CODE}", size=11, color=GREY, align=WD_ALIGN_PARAGRAPH.CENTER, after=12)
     if not answers:
         # Page 2 — candidate information, instructions and grading; the problem begins on the next page.
-        candidate_block(doc); instructions(doc, "90 minutes")
+        candidate_block(doc); instructions(doc, PP_DURATION)
         grading(doc, "Candidate has successfully completed all PP tasks and can explain the overall "
                      "functions and features used to achieve them.")
         page_break(doc)
@@ -482,7 +409,25 @@ def build_pp(answers):
             else f"PP Assessment - {TITLE} - {suffix}.docx")
     finish(doc, os.path.join(OUT, name))
 
+def _check_code_width(limit=56):
+    """A monospace line longer than the rendered code-block width wraps back to
+    column 0 in the printed key and can strand a command argument on its own line.
+    Measured from the rendered PDF: lines wrap at 60 characters (Consolas 9pt is
+    substituted by a wider mono face at render time), so cap at 58 for margin."""
+    bad = []
+    for lbl, _c, _t, _b, ans in PRACTICAL:
+        for ln in ans.split("\n"):
+            if len(ln) > limit:
+                bad.append((lbl, len(ln), ln[:70]))
+    if bad:
+        for lbl, n, ln in bad:
+            print(f"  LONG LINE {lbl} ({n} chars): {ln}")
+        raise SystemExit(
+            f"BUILD FAILED: {len(bad)} model-answer line(s) exceed {limit} chars.")
+
+
 if __name__ == "__main__":
+    _check_code_width()
     print("Building WSQ assessment set…")
     build_wa(answers=False); build_wa(answers=True)
     build_pp(answers=False); build_pp(answers=True)

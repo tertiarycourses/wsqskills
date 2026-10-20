@@ -20,7 +20,7 @@ course's own modules, slides and labs.
 import os
 from docx import Document
 from docx.shared import Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH as AL
+from docx.enum.text import WD_ALIGN_PARAGRAPH as AL, WD_BREAK
 
 # ============================== CONFIG — EDIT THIS ==============================
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,12 +67,17 @@ def candidate_block(d, hours, instructions):
     for t in instructions: line(d, t, after=3)
     line(d, "", after=4)
 
-def official_use(d):
-    line(d, "____________________________________________________________________________", color=GREY, after=6)
-    line(d, "For Official Use Only", bold=True, after=4)
-    line(d, "Grade: _____ (C / NYC)", after=4)
-    line(d, "Assessor Name: _______________\t\tAssessor NRIC: _____________", after=4)
-    line(d, "Date: ________________________\t\tSignature: _________________", after=4)
+def official_use(d, what):
+    """Assessor Grading block — on PAGE 2, straight after the Instructions, then a page break so
+    the questions start on page 3. Label contract for the TMS assessor stamper
+    (ai-lms-tms lib/assessment/assessorStamp.ts): "Assessor Name:", "Assessor NRIC:", "Date:"
+    and "Signature:", each followed by an underscore blank. Do not rename the labels."""
+    line(d, "Grading", bold=True, size=12, after=4)
+    line(d, what, after=8)
+    line(d, "Grade: C / NYC (delete as appropriate)", after=6)
+    line(d, "Assessor Name: __________________________   Assessor NRIC: ________________", after=6)
+    line(d, "Date: ________________________                    Signature: ____________________", after=6)
+    d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 
 def answer_lines(d, n=3):
     line(d, "Answer:", bold=True, color=GREY, after=2)
@@ -149,11 +154,12 @@ def build_written_paper():
         "3. Answer all questions in your own words in the space provided.",
         "4. All questions are based on the concepts taught in Modules 1–4.",
     ])
+    official_use(d, "Candidate has answered all written questions and demonstrated the underpinning "
+                    "knowledge required for the course learning outcomes.")
     line(d, "Answer all questions.", bold=True, size=12, after=6)
     for i, (q, nlines, _, _) in enumerate(WRITTEN, 1):
         runs(d, [(f"Q{i}. ", True), (q, False)], after=2)
         answer_lines(d, nlines)
-    official_use(d)
     out = os.path.join(OUT, f"Written Assessment(WA) - {TITLE}.docx")
     d.save(out); return out
 
@@ -289,11 +295,12 @@ def build_case_paper():
         "4. Build the automation in your environment where possible; otherwise describe the exact build steps.",
         "5. All four tasks reuse the techniques you practised in the hands-on labs.",
     ])
+    official_use(d, "Candidate has successfully completed all case study tasks and can explain the "
+                    "overall functions and features used to achieve them.")
     case_study_block(d)
     for label, crit, body in CS_Q:
         runs(d, [(f"{label} ({crit}): ", True), (body, False)], after=4)
         answer_lines(d, 5)
-    official_use(d)
     out = os.path.join(OUT, f"Case Study(CS) Assessment - {TITLE}.docx")
     d.save(out); return out
 

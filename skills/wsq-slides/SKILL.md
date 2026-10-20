@@ -145,6 +145,26 @@ not meet the WSQ house standard.
     complete and accessible. Preview the slide show in PowerPoint and verify transitions and
     animations after package generation.
 
+## HARD RULE — Knowledge → Lab (every lab is preceded by its own concepts)
+
+The deck ALWAYS flows **knowledge → lab**: the concept slides a lab applies come immediately
+before that lab, and the lab follows them.
+
+- Within a topic, interleave: *concepts for Lab A → Lab A → concepts for Lab B → Lab B*.
+  **Never** put all of a topic's concept slides first and then run its labs back to back.
+- Place each concept before the **first** lab that applies it — never after. Example: the
+  human-in-the-loop and guardrail slides sit after Lab 3 and directly before the HITL lab
+  (Lab 4), not bunched at the top of Topic 2.
+- No lab starts cold. If a lab has no concept slides of its own, write them (from the lab's
+  content and the Learner Guide) and place them before that lab.
+- A tea/lunch break or day boundary may fall between a concept block and its lab; another
+  topic's content may not.
+- Keep all three artifacts in the same order: the Lesson Plan timetable runs concepts → lab for
+  each lab, and the Learner Guide prints "Key Concepts for Lab N" directly before each lab.
+- **Check before delivery:** list the deck's slide titles in order and confirm every lab block
+  is preceded by its own concept slides. A concept slide that comes after the lab it supports
+  is a defect.
+
 ## Reference implementation (use this to build PPT + LP + LG)
 
 A complete, working **single-source build pipeline** ships with this skill at
@@ -283,7 +303,7 @@ Reference implementation: the AZ-104 course `courseware/build/build_slides.py` h
 10. Assessment & Funding
 11. Assessment Flow (horizontal flow diagram)
 12. Access the Hands-On Labs (clickable GitHub repo link — if labs are in a repo)
-13. … topic content + activities (each topic: section divider → Key Concepts tile grid → labs cards → activity/step/verify slides → recap) …
+13. … topic content + activities (each topic: section divider → then, FOR EACH LAB, its concept slides → that lab's overview/step/verify slides → … → recap). Knowledge → lab, interleaved per lab — see the Knowledge → Lab hard rule …
 14. Summary / What You Achieved (tile grid)
 15. Courseware & Assessment on the LMS (download courseware, take assessment)
 16. Practice Exam (if available)
@@ -420,3 +440,28 @@ c=[len(s.shapes) for s in Presentation("slides.pptx").slides]
 print(mean(c), median(c), max(c))    # target ≈28 / 31 / 45+
 ```
 Under ~20 shapes on a non-divider, non-image slide means it is under-built.
+
+## Option — "Agentic AI Applications with Claude Code" design (ccdeck)
+
+When the user asks for the design of TGS-2025052468 (Claude Code course) — ivory/charcoal canvases,
+terracotta accent `D97757`, Cambria headings, white shadowed icon cards — build with
+`courseware-build/build/ccdeck.py` (reference: `courseware-build/build/reference-usecase-labs/build_slides.py`).
+All the admin hard rules above still apply (cover with logo + version + UEN + "WSQ Course Code",
+TRAQOM front and end, two trainer cards, LMS screenshot, Briefing → Assessment → Assessment Flow,
+Practice Exam, Thank You). Watch for: no → glyph in Cambria (ccdeck forces Calibri for arrows),
+long two-line titles (header shrinks them and pushes the subtitle), and monospace code panels
+(keep excerpts ≤ 14 short lines).
+
+## Course classification — CASL is treated as WSQ (user rule, 19 Oct 2026)
+
+Classify a course by its **course code prefix**, never by the "Course Type" label on the Course Proposal:
+
+| Course code | Treat as | Pipeline |
+|---|---|---|
+| `TGS-…` — WSQ **or CASL** ("Non-WSQ CASL" on the CP) | **WSQ** | the WSQ skills: `/courseware-gen`, `/assessment-gen`, `/courseware-qa`, `/gdrive-push`, `/tms-push` |
+| `C…` (e.g. `C1234`) | **real non-WSQ** — no funding | the `non-wsq-*` skills |
+
+- **CASL has the same SkillsFuture funding as WSQ**, so a CASL course keeps EVERYTHING the WSQ house standard requires: funding criteria, TRAQOM, SSG digital attendance, the assessment (WA + PP/CS/Role Play), the Assessment Flow, the "WSQ Course Code" cover line, FG/AP.
+- **The only difference: CASL issues NO Statement of Attainment (SOA).** Never promise or mention an SOA / e-cert of attainment in CASL courseware, papers or the README.
+- A CASL Course Proposal usually has **no TSC K&A statements** (unique skill) — tag assessment items with the **LO codes** and audit LO coverage instead of K/A coverage.
+- Never route a `TGS-` course to the non-WSQ pipeline (that strips funding, TRAQOM and assessment).

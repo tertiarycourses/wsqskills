@@ -414,6 +414,12 @@ def build_payload(course, urls):
     payload = {k: v for k, v in course.items() if k not in ("id", "topics", "assessments",
                                                             "isLeaderboardEnabled", "approvedTrainers")}
     payload["isGamified"] = course.get("isLeaderboardEnabled") or False
+    # edit-data returns favoriteTrainers as a LIST, but update-course stores it as a
+    # " | "-joined STRING (as CourseEditor sends it). Passing the list back makes Postgres
+    # write an array literal ('{"{}"}') that nests one level deeper on every push — drop
+    # those junk entries and send the joined string.
+    payload["favoriteTrainers"] = " | ".join(
+        t for t in (course.get("favoriteTrainers") or []) if t and not t.lstrip().startswith("{"))
     payload["learningUnits"] = [
         {"id": t["id"], "title": t["title"], "position": i + 1,
          "subtopics": [{"id": s["id"], "title": s["title"], "position": j + 1}

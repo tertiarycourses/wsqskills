@@ -57,3 +57,17 @@ Use `reference/` **only as a fallback**, and say so, when the TMS record carries
 1. Run **`/courseware-qa assessment`**. Fix every failure, regenerate, re-run until it passes.
 2. Report the **K/A coverage table** (code → question(s) → lab/slide).
 3. **Distribution:** the assessment is **confidential** — it is **never pushed to GitHub** (keep `assessment/` git-ignored) and goes to **Google Drive only**. On the LMS, attach **only the two question papers** (the WA paper and the PP/CS paper); the **answer keys are trainer-only and never go to the LMS**.
+
+## Course classification — CASL is treated as WSQ (user rule, 19 Oct 2026)
+
+Classify a course by its **course code prefix**, never by the "Course Type" label on the Course Proposal:
+
+| Course code | Treat as | Pipeline |
+|---|---|---|
+| `TGS-…` — WSQ **or CASL** ("Non-WSQ CASL" on the CP) | **WSQ** | the WSQ skills: `/courseware-gen`, `/assessment-gen`, `/courseware-qa`, `/gdrive-push`, `/tms-push` |
+| `C…` (e.g. `C1234`) | **real non-WSQ** — no funding | the `non-wsq-*` skills |
+
+- **CASL has the same SkillsFuture funding as WSQ**, so a CASL course keeps EVERYTHING the WSQ house standard requires: funding criteria, TRAQOM, SSG digital attendance, the assessment (WA + PP/CS/Role Play), the Assessment Flow, the "WSQ Course Code" cover line, FG/AP.
+- **The only difference: CASL issues NO Statement of Attainment (SOA).** Never promise or mention an SOA / e-cert of attainment in CASL courseware, papers or the README.
+- A CASL Course Proposal usually has **no TSC K&A statements** (unique skill) — tag assessment items with the **LO codes** and audit LO coverage instead of K/A coverage.
+- Never route a `TGS-` course to the non-WSQ pipeline (that strips funding, TRAQOM and assessment).

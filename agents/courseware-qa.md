@@ -1,5 +1,6 @@
 ---
 name: courseware-qa
+model: claude-haiku-5-5
 description: Quality reviewer for WSQ courseware — audits the slide deck (PPT), Lesson Plan (LP) and Learner Guide (LG) against the Tertiary Infotech WSQ house standards. Use PROACTIVELY after any courseware (re)generation or edit, before reporting completion to the user.
 tools: Bash, Read, Grep, Glob
 ---
