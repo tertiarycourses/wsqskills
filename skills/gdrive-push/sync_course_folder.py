@@ -15,7 +15,12 @@ Synced: courseware/ (deck, LP, LG, FG, AP, CHANGELOG, slide map, assets), assess
 trainer-solutions), labs/ or activities/, build/ (builders), README.md, screenshot.png, .gitignore, QA reports.
 A versioned file in the course folder that the build has replaced (same name apart from its -vN / vN.N label)
 moves to that folder's archive/; a lab folder the build no longer has moves to archive/labs-<date>/.
-If --from already IS the course folder, it prints "in place" and exits 0, so it is safe to call from every push.
+It then checks the course folder against GitHub (owner rule, 30 Nov 2026: "always make the local copy and GitHub
+in sync"): its HEAD must equal origin's branch and no published (tracked) file may carry uncommitted changes.
+--apply fast-forwards a clean folder that is behind GitHub; it never commits. Uncommitted public changes or a
+commit GitHub lacks are reported (exit 1): publish them with /github-push-course.
+    sync_course_folder.py --github <course repo>      the GitHub check alone
+If --from already IS the course folder, the copy step is a no-op and only the GitHub check runs.
 Called automatically by gdrive-push/gdrive_push.py before any upload.
 """
 from __future__ import annotations
@@ -178,11 +183,45 @@ def apply(src: Path, dst: Path, copy, archive):
             print("  git       different origins: .git left alone")
 
 
+def github_check(repo: Path, apply_: bool = False) -> bool:
+    """True when the course folder's git HEAD equals GitHub's branch and no tracked file has uncommitted changes."""
+    if not (repo / ".git").exists():
+        print("  github    no git repository in the course folder: nothing to compare")
+        return True
+    g = lambda *a: subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True)
+    branch = g("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main"
+    remote = g("ls-remote", "origin", f"refs/heads/{branch}").stdout.split()
+    if not remote:
+        print(f"  github    WARNING: could not read origin/{branch} (offline or no remote): not verified")
+        return True
+    rsha, head = remote[0], g("rev-parse", "HEAD").stdout.strip()
+    dirty = [l[3:] for l in g("status", "--porcelain", "-uno").stdout.splitlines() if l.strip()]
+    if rsha != head and apply_ and not dirty:
+        g("fetch", "-q", "origin", branch)
+        if g("merge-base", "--is-ancestor", "HEAD", rsha).returncode == 0:
+            g("merge", "-q", "--ff-only", rsha)
+            head = g("rev-parse", "HEAD").stdout.strip()
+            print(f"  github    fast-forwarded the course folder to origin/{branch} {rsha[:7]}")
+    ok = rsha == head and not dirty
+    if rsha != head:
+        ahead = g("merge-base", "--is-ancestor", rsha, "HEAD").returncode == 0
+        print(f"  github    course folder {head[:7]} vs GitHub {rsha[:7]}: "
+              + ("local commits not on GitHub; run /github-push-course" if ahead else "behind or diverged"))
+    if dirty:
+        print(f"  github    {len(dirty)} published file(s) changed but not on GitHub: " + ", ".join(dirty[:6])
+              + (" ..." if len(dirty) > 6 else "") + "; run /github-push-course")
+    if ok:
+        print(f"  github    in sync with origin/{branch} ({head[:7]})")
+    return ok
+
+
 def main():
     a = sys.argv[1:]
-    if not a or "-h" in a or "--help" in a or "--from" not in a:
+    if not a or "-h" in a or "--help" in a or ("--from" not in a and "--github" not in a):
         print(__doc__)
         return 0
+    if "--github" in a:
+        return 0 if github_check(Path(a[a.index("--github") + 1]).expanduser().resolve(), "--apply" in a) else 1
     src = Path(a[a.index("--from") + 1]).expanduser().resolve()
     code = course_code(src)
     dst = Path(a[a.index("--to") + 1]).expanduser().resolve() if "--to" in a else (find_course_repo(code) if code else None)
@@ -191,8 +230,8 @@ def main():
         return 0
     dst = dst.resolve()
     if dst == src:
-        print(f"sync_course_folder: building in the course folder itself ({dst}): in place, nothing to sync")
-        return 0
+        print(f"sync_course_folder: building in the course folder itself ({dst}): in place, nothing to copy")
+        return 0 if github_check(dst, "--apply" in a) else 1
     copy, archive = plan(src, dst)
     hs, hd = git_head(src), git_head(dst)
     behind = bool(copy or archive or (hs and hd and hs != hd))
@@ -213,12 +252,12 @@ def main():
                 print(f"sync_course_folder: FAIL, {len(again)} file(s) still differ after the copy")
                 return 1
         print("sync_course_folder: course folder is current")
-        return 0
+        return 0 if github_check(dst, True) else 1
     if behind:
         print("sync_course_folder: BEHIND. Run with --apply before publishing.")
         return 1
     print("sync_course_folder: course folder is current")
-    return 0
+    return 0 if github_check(dst) else 1
 
 
 if __name__ == "__main__":
