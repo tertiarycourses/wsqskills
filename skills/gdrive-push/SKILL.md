@@ -9,6 +9,8 @@ Uploads the course's current artifacts into the right subfolders of a Google Dri
 courseware folder, moving all superseded files into an `archive` subfolder first.
 **Upload-only: nothing on Drive is ever deleted.**
 
+**Learner PDFs must open everywhere** (TGS-2023037472 v66, 29 Nov 2026: a learner could not open a 13 MB PDF 1.7 deck PDF). Export the deck, LG and LP with `python3 ~/.claude/skills/wsq-courseware/scripts/pdf_compat.py <deck.pptx> <LP.docx> <LG.docx>` (PDF 1.5, 150-dpi images, linearised) and `--fix` HTML-printed lab PDFs; the Drive push runs `pdf_gate` and uploads nothing on a failure. Never pass a tagged LibreOffice PDF through Ghostscript. Run `pdf_compat.py` after the LAST build, right before the push: a rebuild rewrites the PDFs as 1.7 and the gate then stops the push (TGS-2025060473 v6.2). Never re-run `inject_toc.py` on a docx whose TOC is already filled: it matches the headings on the TOC page and points every entry there; rebuild the LP/LG instead.
+
 ## Where the destination folder comes from — the LMS, then `.env`
 
 **No folder link needs to be supplied.** The destination is resolved in this order:
@@ -62,6 +64,10 @@ Only if **all three** sources are empty — no link passed, LMS unreachable, and
 `COURSEWARE_LINK` in `.env` — ASK the user for the folder link (AskUserQuestion) rather
 than falling back to a remembered or previously used folder.
 
+**New course with no Drive folder yet.** Tertiary WSQ course folders live in `10 Tertiary Courses SG / 10 WSQ Courses Document` (folder id `1Rt6x1TQn1QAE-lYWRCnhNOmeUNhDQ0tR`); there is no Drive folder named "Tertiary WSQ Projects". Check no folder for the code exists, then `rclone mkdir "gdrive:TGS-<code>-<Title>/<sub>" --drive-root-folder-id 1Rt6x1TQn1QAE-lYWRCnhNOmeUNhDQ0tR` for the nine subfolders (Master Trainer Slides, Learner Guide, Lesson Plan, Activities, Assessment, Facilitator Guide, Assessment Plan, Assessment Records, Brochure). The folders stay private (files are shared one by one at push). Write the three `.env` keys, then set the LMS Courseware Link with `/tms-push` (see its "New course" note). When another session is uploading, the shared rclone client hits `rateLimitExceeded`: use rclone (it retries) rather than raw API calls, and run it in the background.
+
+**The local course folder is synced first, automatically** (owner rule, 30 Nov 2026): `gdrive_push.py` runs `wsq-courseware/scripts/sync_course_folder.py --apply` before any upload when `--repo` is not the course folder itself (a working copy outside iCloud), and pushes nothing if it fails; a dry run only reports.
+
 ## Routing
 
 | Drive subfolder (created if missing) | Files pushed |
@@ -70,13 +76,18 @@ than falling back to a remembered or previously used folder.
 | Learner Guide | `LG-*.docx` + `LG-*.pdf` + the slides `.pdf` |
 | Lesson Plan | `LP-*.docx` + `LP-*.pdf` |
 | Assessment | all `assessment/*.docx` (WA + PP papers and answer keys) |
-| Facilitator Guide | `FG_<code>_<title>_vN` `.docx` + `.pdf` from beside the deck in `courseware/` (git-ignored) |
+
+Also check the course ROOT folder's sharing first: if the root itself is "anyone with the link", the answer keys, AP and Assessment Records inherit it and push_fgap cannot remove it (403). Ask the owner; to lock down, unshare the root FIRST, then add direct links to the learner files, Activities, FG, brochure and blank ASR (a direct link added while the inherited one exists is merged and lost), and verify by HTTP status (file 200/401, folder 302 to sign-in), never by grepping the page (TGS-2024042309, 28 Nov 2026).
+
+Before a real push, read the dry run's Assessment lines: a Drive paper with the SAME name and version but a different MD5 is a different published paper. Download and diff its text (paragraphs + table cells, python-docx): identical text means only a rebuild changed the bytes and the re-upload is fine (TGS-2023039344 v8.2/v9.1, 30 Nov 2026); different text means bump the local version instead of reusing the label (TGS-2024042309 PP v3 vs v4, 28 Nov 2026). The Drive folder may be named "Assessment " with a trailing space.
+| Facilitator Guide | `FG_<code>_<title>_vN` `.docx` + `.pdf` from beside the deck in `courseware/` (no annexes; git-ignored, never GitHub) |
 | Assessment Plan | `Assessment_Plan_<code>_<title>_vN` `.docx` + `.pdf` from beside the deck (git-ignored) |
 
 FG/AP (built by the `wsq-fg-ap` skill) are pushed through that skill's `push_fgap.py`: the
 LMS-linked file is replaced **in place** (same Drive id — the LMS link keeps working, no LMS
 save), only superseded FG/AP files move to `archive/` (Assessment Summary Records stay), and
-they never go to `Lesson Plan/`. A course with no FG/AP link is flagged for `/tms-push`.
+they never go to `Lesson Plan/`.
+Any in-place update that also renames (vN -> vN+1): upload onto the OLD name first, verify ID + MD5, then `moveto` to the new name. Renaming first and uploading onto the new name creates a second file with a new ID even after polling (22 and 23 Nov 2026). A course with no FG/AP link is flagged for `/tms-push`.
 | Activities | the whole `labs/` tree (structure preserved) |
 
 **Never published — secrets and build artifacts.** The labs sync excludes `.env`,
@@ -84,7 +95,7 @@ they never go to `Lesson Plan/`. A course with no FG/AP link is flagged for `/tm
 `chroma_db/` and `.ipynb_checkpoints/`. The destination folder is shared **"anyone with
 the link can view"**, so a lab `.env` pushed there leaks live API keys to everyone who
 has the courseware link. (`.env.example` / `.env.sample` still sync — they are templates.)
-Two rclone traps: patterns must be **bare**, not `**/`-prefixed (`**/.venv/**` does NOT
+The labs sync does **not** read `.gitignore`: before the dry run, move test-run files out of `labs/*/outputs/` (`find labs -path '*/outputs/*' ! -name .gitkeep -type f`) and read the dry run's `upload:` lines for anything under `outputs/` (TGS-2025060473 v6.0: a Lab 7 test summary was about to be published). Two rclone traps: patterns must be **bare**, not `**/`-prefixed (`**/.venv/**` does NOT
 match a top-level `labs/.venv`), and adding any single `--include` flips the filter set
 into allow-list mode and drops everything unlisted.
 
@@ -93,6 +104,10 @@ with the Drive copy first; identical files are skipped (no re-upload, no archivi
 The labs sync uses `rclone sync --checksum --backup-dir Activities/archive`, so
 unchanged lab files are skipped and replaced/removed ones are MOVED to the archive,
 never deleted.
+
+**Private content leaving labs/ (solutions, keys, answers):** the sync archives it to `Activities/archive/`, which inherits the learner link; move it from there to a private trainer folder at the course root after the push (30 Nov 2026).
+
+**Verify the labs after the sync (owner hit a stale prompt, 14 Nov 2026).** The live-link hook checks only the deck version. After every labs push run `rclone check --one-way --checksum <repo>/labs <remote>:Activities --exclude '.env' --exclude '.venv/**'` (or md5-compare the changed files) and report any mismatch. Until it is clean, the Drive lab copies are stale: tell the owner and testers to use the GitHub Pages lab pages instead.
 
 **Archiving — each courseware folder ends up holding ONLY the current files.**
 Before uploading, EVERY pre-existing file that is not identical to a pushed file —
@@ -106,7 +121,7 @@ A file that cannot be moved is reported as a WARNING and skipped, never deleted.
 Target subfolders are matched case-insensitively (an existing "Assessments" folder
 is reused, not duplicated).
 
-Every uploaded file is then set to **"anyone with the link can view"** (via
+Every uploaded file **except answer keys** (`ANSWER_KEY` in the script: Answer Key, model/suggested answers, marking guide; they stay private and out of the link block) is then set to **"anyone with the link can view"** (via
 `rclone link`, which creates the reader permission) and its view link is printed —
 include the links in the report to the user.
 
@@ -121,6 +136,10 @@ python3 -u <skill-dir>/gdrive_push.py --repo "<repo>" --links-only
 
 ## How to run
 
+**Push only a frozen build.** If the owner is still sending edits, wait; never rebuild the courseware while a push is running (the pusher reads files mid-upload). Another Claude session on the same course counts: before the real push, run `ListAgents`. If a peer session on this course is busy, message it and agree who publishes first (TGS-2026061312, 14 Nov 2026: a peer's v2.9 rebuild archived the LG v2.8 PDF mid-upload and left the Learner Guide and Lesson Plan folders part-done). After any later rebuild, re-run the push (unchanged files are skipped) and then `/tms-push`.
+
+**Run the user-level copy** `~/.claude/skills/gdrive-push/gdrive_push.py`. A course repo's `.claude/skills/gdrive-push/` copy can be months stale (no FG/AP routing); if its md5 differs, say so and refresh it with `/wsq-setup --force` after checking for course edits.
+
 ```bash
 python3 -u <this-skill-dir>/gdrive_push.py --repo "<course repo>" --dry-run   # preview (folder from the LMS)
 python3 -u <this-skill-dir>/gdrive_push.py --repo "<course repo>"             # real push
@@ -134,6 +153,10 @@ resolved to); then do the real push. Report per-folder what was archived and upl
 a full labs sync routinely exceeds the 10-minute foreground Bash timeout, and buffered
 output is lost when the call is killed. The push is checksum-based and upload-only, so a
 killed run is safely resumed by simply re-running it — unchanged files are skipped.
+
+## The course page is NOT updated by this push (user rule, 18 Nov 2026)
+
+Archiving keeps the old deck's Drive id, so the TMS keeps serving the old version until `/tms-push` repoints it. The PostToolUse hook `courseware-live-link-hook.py` runs `verify_live_courseware.py --from-lms` after every real upload and reports STALE until then; after a background push run it yourself. Tell the user up front that the course page changes only at `/tms-push`, and run `/tms-push` straight after the upload.
 
 ## FINAL STEP — LMS-TMS link block + link check
 
@@ -210,9 +233,9 @@ the course folder's **`Facilitator Guide/`** and **`Assessment Plan/`** subfolde
 leaves them off Drive is **not finished**.
 
 1. **Source:** the courseware folder beside the deck/LG/LP (`courseware/`, or `courseware/courseware/`
-   when nested) — `FG_<code>_<title>_vN`, `Assessment_Plan_<code>_<title>_vN` (`.docx` + `.pdf`). They are
-   **git-ignored** there (`**/FG_*`, `**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*` in the repo
-   `.gitignore`) because they embed the answer keys; add those rules if missing. If no FG/AP exists at
+   when nested) — `FG_<code>_<title>_vN`, `Assessment_Plan_<code>_<title>_vN` (`.docx` + `.pdf`). The AP is
+   **git-ignored** there (`**/Assessment_Plan_*`, `**/AP-*` in the repo `.gitignore`) because it embeds the
+   answer keys; add those rules if missing. The FG is git-ignored too (`**/FG_*`, `**/FG-*`): nothing assessment-related goes to GitHub (user rule, 7 Nov 2026). If no FG/AP exists at
    all, build them with **`wsq-fg-ap`** before pushing — never skip.
 2. **Push them FIRST, not last.** The main run reaches FG/AP only after the whole `labs/` sync, which
    can take a long time on large lab trees; run the FG/AP pusher up front so they are on Drive even if
@@ -238,7 +261,7 @@ From now on a courseware build is NOT finished until ALL seven deliverables belo
 | 1 | Slide deck (PPT) `<Title>-vNN` | .pptx + .pdf | yes | Master Trainer Slides (+ PDF in Learner Guide) | Trainer Slides URL / Learner Slides URL |
 | 2 | Lesson Plan (LP) | .docx + .pdf | yes | Lesson Plan | Lesson Plan URL |
 | 3 | Learner Guide (LG) + Markdown mirror | .docx + .pdf + .md | yes | Learner Guide | Learner Guide URL |
-| 4 | Facilitator Guide (FG) `FG_<code>_<title>_vN` | .docx + .pdf | **NO** (git-ignored) | Facilitator Guide | Facilitator Guide URL (trainer-only) |
+| 4 | Facilitator Guide (FG) `FG_<code>_<title>_vN`, built WITHOUT the answer annexes | .docx + .pdf | **NO** (git-ignored) | Facilitator Guide | Facilitator Guide URL (trainer-only) |
 | 5 | Assessment Plan (AP) `Assessment_Plan_<code>_<title>_vN` | .docx + .pdf | **NO** (git-ignored) | Assessment Plan | Assessment Plan URL (trainer-only) |
 | 6 | Assessment — WA + PP/CS/Role Play question papers **and** answer keys | .docx | **NO** (`assessment/` git-ignored) | Assessment | Written Assessment + PP/CS — **question papers only** |
 | 7 | Labs / activities tree | folder | yes | Activities | Activities/Lab URL |
@@ -251,7 +274,7 @@ From now on a courseware build is NOT finished until ALL seven deliverables belo
 
 **Assessment Plan appendix (Annexes) — mandatory:** the CURRENT assessment question papers, their answer keys, and the C/NYC marking rubric (per question/task, with decision rules), copied verbatim from `assessment/` so the AP can never drift from what candidates sit. Build FG/AP with the `wsq-fg-ap` skill (for a CASL / no-K&A course, map by LO — see that skill).
 
-**Distribution:** FG, AP, `assessment/` and any builder holding model answers are **never pushed to GitHub** (`.gitignore`: `assessment/`, `**/FG_*`, `**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*`). Everything else goes to GitHub. **All seven** go to Google Drive (`/gdrive-push`), and every LMS field above is set and verified (`/tms-push`, including the two trainer-only FG/AP URLs). Answer keys never reach the LMS.
+**Distribution:** the FG, the AP, `assessment/` and any builder holding model answers are **never pushed to GitHub** (`.gitignore`: `assessment/`, `**/FG_*`, `**/FG-*`, `**/Assessment_Plan_*`, `**/AP-*`). User rule, 7 Nov 2026 (supersedes the same day's earlier rule): nothing assessment-related goes to GitHub, and the FG counts, as it carries assessment instructions. Everything else goes to GitHub. **All seven** go to Google Drive (`/gdrive-push`), and every LMS field above is set and verified (`/tms-push`, including the two trainer-only FG/AP URLs). Answer keys never reach the LMS.
 
 Pipeline: `/courseware-gen` (PPT, LP, LG, labs) → `/assessment-gen` → FG + AP (`wsq-fg-ap`) → `/courseware-qa` → `/github-push-course` → `/gdrive-push` → `/tms-push`.
 
@@ -271,3 +294,7 @@ payload in ONE save: `payload = lms_push.build_payload(course, {"brochureLink": 
 "assessmentSummaryRecordUrl": (...)})` → `put_multipart(.../update-course?courseId=…)`. Snapshot `edit-data` first (mode 0600),
 then read back and confirm no other field changed (compare topics by content). Keep the ASR and the brochure build data
 out of GitHub (`.gitignore`: `**/Assessment Summary Record*`, `courseware/brochure/`).
+
+## Pre-push gate: no PowerPoint Repair prompt (user rule, 9 Nov 2026)
+
+Before uploading any `.pptx`, run `python3 ~/.claude/skills/wsq-slides/scripts/pptx_repair_check.py <deck> --fix` (must end `clean`) and `python3 ~/.claude/skills/wsq-slides/scripts/ppt_open_check/ppt_open_check.py <deck>` (must print `CLEAN`). Decks that pass LibreOffice and the XSD check were published and trainers got "PowerPoint found a problem with content … Repair". To republish any TMS-linked file whose name is unchanged (a fixed deck, or a reformatted WA/PP paper), replace it in place (`rclone copyto --checksum` onto the same name) so its file id and the TMS link stay the same and no TMS save is needed. Then `rclone lsjson --hash` the folder: every current file's md5 matches the local copy, and no superseded file is left outside `archive/`. A Drive-quota retry can skip an archive move (TGS-2023037472: a v43 key was left beside the v44 papers).

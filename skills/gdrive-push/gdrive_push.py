@@ -36,6 +36,7 @@ Every newly uploaded courseware file is set to "anyone with the link can view".
 Prerequisite (one-time): `rclone config create gdrive drive scope=drive`.
 """
 import glob
+import time
 import hashlib
 import json
 import os
@@ -56,6 +57,31 @@ CODE_RE = re.compile(r"\bTGS-\d{6,}(?!\d)")
 
 
 # ------------------------------------------- destination folder, resolved from the LMS
+
+
+
+# Answer keys / model answers: uploaded to Drive for trainers but never shared publicly and never put in the
+# LMS link block. "starts with answer" missed "WSQ - Case Study - Answer Key - …" (TGS-2025060473 v6.0, 30 Nov 2026).
+ANSWER_KEY = re.compile(r"answer[\s_-]*key|model[\s_-]*answers?|answers?[\s_-]+to\b|marking[\s_-]*(guide|scheme)|suggested[\s_-]*answers?", re.I)
+
+def assessment_dir(repo):
+    """The ONE assessment folder: <course>/courseware/assessment (user rule, 9 Nov 2026).
+    repo is the git root — the course folder (then courseware/assessment) or <course>/courseware
+    (then assessment). Falls back to whichever candidate actually holds .docx papers."""
+    cands = [os.path.join(repo, "courseware", "assessment"), os.path.join(repo, "assessment")]
+    if os.path.basename(os.path.normpath(repo)).lower() == "courseware":
+        cands.reverse()
+    held = [c for c in cands if glob.glob(os.path.join(c, "*.docx"))]
+    if len(held) > 1:
+        print(f"  ! two assessment folders hold papers: {held} — merge them with "
+              "~/.claude/skills/wsq-courseware/scripts/one_assessment_folder.py")
+    return (held or cands)[0]
+
+
+def _helper(name):
+    """A helper script beside this file (wsqskills package install) or at user level (wsq-courseware skill)."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    return here if os.path.exists(here) else os.path.expanduser("~/.claude/skills/wsq-courseware/scripts/" + name)
 
 def folder_id(link):
     """Accept a Drive folder URL, an 'open?id=' URL, or a bare id."""
@@ -161,7 +187,8 @@ def codes_in_docx_or_pptx(path):
         parts = [n for n in z.namelist()
                  if n.startswith(("word/document", "ppt/slides/slide")) and n.endswith(".xml")]
         for n in sorted(parts)[:40]:  # cover slides / first pages are enough
-            found |= set(CODE_RE.findall("".join(ET.fromstring(z.read(n)).itertext())))
+            # join runs with a space: a footer code next to the page number ("TGS-…" + "122") must not fuse
+            found |= set(CODE_RE.findall(" ".join(ET.fromstring(z.read(n)).itertext())))
     return found
 
 
@@ -172,6 +199,11 @@ def course_code_from_courseware(repo):
     for path in sorted(glob.glob(os.path.join(repo, "courseware", "*.pptx"))
                        + glob.glob(os.path.join(repo, "courseware", "*.docx"))):
         if os.path.basename(path).startswith("~$"):
+            continue
+        # FG/AP of a renewed course cite the ORIGINAL reference on purpose ("CP on file under the
+        # original reference TGS-…, current reference TGS-…"); the deck/LP/LG decide the code
+        # (TGS-2026066737, 13 Nov 2026: the old code there made every push fall back to .env).
+        if re.match(r"(FG|AP)[-_]|Assessment_Plan_", os.path.basename(path)):
             continue
         try:
             codes = codes_in_docx_or_pptx(path)
@@ -259,9 +291,31 @@ def courseware_link_from_lms(repo):
     return link, code, hit.get("title", "")
 
 
+# A single Drive upload has hung for minutes with no progress (TGS-2026061312, 14 and 15 Nov 2026), leaving a half-synced
+# folder that served a stale file. An idle-I/O timeout makes rclone fail and retry that transfer instead of waiting; the
+# subprocess ceiling catches anything rclone itself does not time out.
+STALL_FLAGS = ["--timeout", "60s", "--contimeout", "20s", "--retries", "3", "--low-level-retries", "5"]
+ONE_FILE_CEILING = 900          # seconds for one copyto/moveto
+
+
 def rc(args, root, parse=False, ok_codes=(0,)):
-    cmd = ["rclone", *args, "--drive-root-folder-id", root]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    cmd = ["rclone", *args, "--drive-root-folder-id", root, *STALL_FLAGS]
+    single = bool(args) and args[0] in ("copyto", "moveto")
+    for attempt in range(1, 5):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=ONE_FILE_CEILING if single else None)
+        except subprocess.TimeoutExpired:
+            if attempt >= 2:
+                raise SystemExit(f"rclone {' '.join(args[:2])} stalled twice ({ONE_FILE_CEILING}s each). "
+                                 "Re-run the push: it is checksum-based and resumes safely.")
+            print(f"    WARNING: rclone {args[0]} stalled for {ONE_FILE_CEILING}s; retrying once", flush=True)
+            continue
+        # Drive's per-minute request quota (403 "Quota exceeded" / rateLimitExceeded) clears within a minute:
+        # wait and retry instead of aborting a half-done push (TGS-2026061312, 14 and 15 Nov 2026).
+        if r.returncode not in ok_codes and re.search(r"Quota exceeded|rateLimitExceeded|userRateLimitExceeded", r.stderr) and attempt < 4:
+            print(f"    WARNING: Drive request quota hit on rclone {args[0]}; waiting 75 s, then retry {attempt}/3", flush=True)
+            time.sleep(75); continue
+        break
     if r.returncode not in ok_codes:
         err = r.stderr.strip()
         if "couldn't fetch token" in err or "didn't find section" in err:
@@ -348,10 +402,28 @@ def merge_old_versions(root, folder_path, archive_path, dry):
                 print(f"    WARNING: '{name}/' kept ({left_behind} unmovable file(s) remain)")
 
 
+def pdf_gate(files):
+    """Learner PDFs must open everywhere (TGS-2023037472 v66: a learner could not open a 13 MB PDF 1.7 deck PDF).
+    Every PDF about to be pushed must pass wsq-courseware/scripts/pdf_compat.py --check (PDF <= 1.5, linearised, fonts
+    embedded, qpdf clean, no broken marked content). Nothing is archived or uploaded when one fails."""
+    import importlib.util
+    pc = _helper("pdf_compat.py")
+    pdfs = [f for f in files if f.lower().endswith(".pdf")]
+    if not pdfs or not os.path.exists(pc):
+        return
+    spec = importlib.util.spec_from_file_location("pdf_compat", pc); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    bad = [p for p in pdfs if not m.check(p)]
+    if bad:
+        raise SystemExit("PDF compatibility gate FAILED, nothing pushed. Re-export from the source, e.g.\n"
+                         "  python3 ~/.claude/skills/wsq-courseware/scripts/pdf_compat.py <deck.pptx> <LG.docx> <LP.docx>\n"
+                         "or for an HTML-printed PDF:  pdf_compat.py --fix <file.pdf>\nFailed: " + ", ".join(os.path.basename(b) for b in bad))
+
+
 def push_folder(root, folder_path, files, dry):
     """Push files into folder_path. Unchanged files are kept in place; EVERY other
     pre-existing file in the folder (old versions, old names, Google-native docs)
     is moved to <folder>/archive first. Nothing is ever deleted."""
+    pdf_gate(files)
     archive_path = ensure_archive(root, folder_path, dry)
     merge_old_versions(root, folder_path, archive_path, dry)
     remote_files = list_files(root, folder_path)
@@ -379,6 +451,9 @@ def push_folder(root, folder_path, files, dry):
         print(f"    upload:  {fn}")
         if not dry:
             rc(["copyto", path, f"{REMOTE}:{folder_path}/{fn}"], root)
+            if ANSWER_KEY.search(fn):   # trainer-only: never "anyone with the link" (TGS-2025060473 v6.0)
+                print("      kept private (answer key): no public link")
+                continue
             link = rc(["link", f"{REMOTE}:{folder_path}/{fn}"], root).strip()
             print(f"      view link (anyone with the link): {link}")
 
@@ -533,8 +608,7 @@ def print_link_block(root):
     one("Learner Guide", "learner guide", lambda n: pdf(n) and is_learner_guide(n), "LG - PDF")
     one("Lesson Plan", "lesson plan", pdf, "LP - PDF")
     folder, files = files_of("Assessment", "assess")
-    qp = [f for f in files if f["Name"].lower().endswith(".docx")
-          and not f["Name"].lower().startswith("answer")]
+    qp = [f for f in files if f["Name"].lower().endswith(".docx") and not ANSWER_KEY.search(f["Name"])]
     if not qp:
         print("Assessment - DOCX: !! MISSING (no question paper .docx on Drive)")
     for f in sorted(qp, key=lambda f: f["Name"]):
@@ -640,6 +714,13 @@ def push_fg_ap(cw, dry):
 
 def main():
     argv = sys.argv[1:]
+    # An unknown flag used to be ignored, so "gdrive_push.py --help" ran a REAL push (TGS-2025052468 v28, 19 Nov 2026).
+    known = {"--dry-run", "--force-folder", "--repo", "--links-only"}
+    if "-h" in argv or "--help" in argv:
+        print(__doc__); return
+    bad = [a for a in argv if a.startswith("-") and a not in known]
+    if bad:
+        raise SystemExit("gdrive_push: unknown option " + ", ".join(bad) + ". Nothing was pushed. Options: " + " ".join(sorted(known)))
     dry = "--dry-run" in argv
     force = "--force-folder" in argv
     repo = "."
@@ -647,6 +728,30 @@ def main():
     if "--repo" in argv:
         repo = argv[argv.index("--repo") + 1]
         args = [a for a in args if a != repo]
+
+    # Finder/iCloud conflict copies ("name 2.zip", "deck 3.pdf") are stale duplicates: refuse to publish them
+    # (TGS-2026066846 v2.0, 28 Nov 2026: two old skill zips went to GitHub and Drive beside the current ones).
+    import re as _re
+    dupes = []
+    for sub in ("labs", "activities", "courseware", "assessment"):
+        base = os.path.join(repo, sub)
+        for r, ds, fs in os.walk(base):
+            ds[:] = [d for d in ds if d not in ("archive", ".git", "node_modules", ".venv", "__pycache__")]
+            dupes += [os.path.relpath(os.path.join(r, f), repo) for f in fs if _re.search(r" [2-9]\.[A-Za-z0-9]+$", f)
+                      and os.path.exists(os.path.join(r, _re.sub(r" [2-9](\.[A-Za-z0-9]+)$", r"\1", f)))]
+    if dupes:
+        raise SystemExit("gdrive_push: Finder/iCloud duplicate copies found beside their originals; move them out first. "
+                         "Nothing was pushed.\n  " + "\n  ".join(dupes))
+
+    # The owner's course folder must always hold what is published (owner rule, 30 Nov 2026): a v7.0 deck went to
+    # GitHub from a working copy outside iCloud while Finder still showed v6.2. Sync it first; a real push stops
+    # if the course folder cannot be brought level. In-place builds are a no-op.
+    _sync = _helper("sync_course_folder.py")
+    if os.path.exists(_sync):
+        import subprocess as _sp
+        _r = _sp.run([sys.executable, _sync, "--from", repo, "--check" if dry else "--apply"])
+        if _r.returncode and not dry:
+            raise SystemExit("gdrive_push: the local course folder could not be synced with this build. Nothing was pushed.")
 
     print("Destination:")
     root = resolve_root(repo, args[0] if args else None, force)
@@ -692,7 +797,7 @@ def main():
     lp_pdf = newest_either("LP-*.pdf", "Lesson Plan*.pdf")
     # Facilitator Guide + Assessment Plan are NOT routed here: they hold the answer keys, sit beside
     # the deck (git-ignored) and go to their own Drive folders (see push_fg_ap).
-    assessments = sorted(f for f in glob.glob(os.path.join(repo, "assessment", "*.docx"))
+    assessments = sorted(f for f in glob.glob(os.path.join(assessment_dir(repo), "*.docx"))
                          if not FGAP_NAME.match(os.path.basename(f)))
 
     routing = [

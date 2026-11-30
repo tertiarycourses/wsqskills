@@ -13,6 +13,8 @@ Write this course's Google Drive links into its course record on **lms-tms.terti
 
 ## HARD RULES
 
+- **The local course folder holds what the course page will serve.** Before the save, `python3 .claude/scripts/sync_course_folder.py --from <repo> --check` (or `~/.claude/skills/wsq-courseware/scripts/sync_course_folder.py`) must end "course folder is current"; run `--apply` if it is behind. A build pushed from a working copy outside the course folder otherwise leaves the owner's Finder copy on the old version (30 Nov 2026).
+
 1. **QA must pass first.** Run **`/courseware-qa`** — **do not push on a failing audit.**
 2. **The course code is read from the courseware itself** (deck cover / LG / LP) and must match the course being written to. **A mismatch is a hard abort** — this is a live write to a production course page, and a wrong code silently overwrites a real course.
 3. **ASSESSMENT: QUESTION PAPERS ONLY — NEVER THE ANSWER KEYS.** See below.
